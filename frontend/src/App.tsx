@@ -2,140 +2,153 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import './App.css'
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:3001'
-
 type User = { id: string; displayName: string; email: string }
-type Member = { id: string; displayName: string; email: string }
-type Group = { id: string; name: string; currency: string; inviteCode: string; members: Member[]; expenseCount: number }
-type Expense = { id: string; note: string; amountCentavos: number; paidBy: string; paidByName: string; createdAt: string; shares: { userId: string; amountCentavos: number }[] }
-type Balance = { userId: string; displayName: string; net: number }
-type Payment = { from: string; fromName: string; to: string; toName: string; amountCentavos: number }
+type Plan = {
+  id: string; title: string; note: string; dateMode: 'poll' | 'fixed'; dates: string[]; fixedDate?: string
+  votingDeadline?: string; createdAt: string; ownerId: string; ownerName: string; inviteToken?: string
+  joinedCount: number; availabilityReplyCount: number; viewerResponse?: 'joined' | 'declined' | 'pending'; availabilityCounts: { date: string; count: number }[]; myAvailability?: string[]
+}
+type Screen = 'home' | 'plans' | 'create' | 'plan' | 'invite' | 'signin'
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) },
-  })
+  const response = await fetch(`${API}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
   return data as T
 }
-
-const money = (centavos: number, currency = 'PHP') => new Intl.NumberFormat('en-PH', { style: 'currency', currency, maximumFractionDigits: 2 }).format(centavos / 100)
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+const json = (value: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(value) })
+const prettyDate = (date: string) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+const localDate = () => { const date = new Date(); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 10) }
 
 function App() {
-  const [user, setUser] = useState<User | null>(() => {
-    try { return JSON.parse(localStorage.getItem('ambagan-demo-user') ?? 'null') as User | null } catch { return null }
-  })
-  const [groups, setGroups] = useState<Group[]>([])
-  const [activeGroup, setActiveGroup] = useState<Group | null>(null)
-  const [expenses, setExpenses] = useState<Expense[]>([])
-  const [balances, setBalances] = useState<Balance[]>([])
-  const [payments, setPayments] = useState<Payment[]>([])
+  const [user, setUser] = useState<User | null>(() => { try { return JSON.parse(localStorage.getItem('taraplan-demo-user') ?? 'null') as User | null } catch { return null } })
+  const [screen, setScreen] = useState<Screen>('home')
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [activePlan, setActivePlan] = useState<Plan | null>(null)
+  const [invite, setInvite] = useState<Plan | null>(null)
+  const [inviteToken, setInviteToken] = useState('')
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
-  const [screen, setScreen] = useState<'groups' | 'new-group' | 'join' | 'expense'>('groups')
+  const [afterSignIn, setAfterSignIn] = useState('')
 
-  const refreshGroups = useCallback(async (currentUser: User) => {
+  const loadPlans = useCallback(async (current: User) => {
+    const result = await request<{ plans: Plan[] }>(`/plans?userId=${encodeURIComponent(current.id)}`)
+    setPlans(result.plans)
+    return result.plans
+  }, [])
+  const loadInvite = useCallback(async (token: string, userId?: string) => {
+    setInviteToken(token)
     setLoading(true)
-    try {
-      const result = await request<{ groups: Group[] }>(`/groups?userId=${encodeURIComponent(currentUser.id)}`)
-      setGroups(result.groups)
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not load groups.') }
+    try { const result = await request<{ plan: Plan }>(`/invites/${encodeURIComponent(token)}${userId ? `?userId=${encodeURIComponent(userId)}` : ''}`); setInvite(result.plan); setScreen('invite') }
+    catch (error) { setInvite(null); setNotice(error instanceof Error ? error.message : 'Could not open this invitation.'); setScreen('invite') }
     finally { setLoading(false) }
   }, [])
 
-  const refreshGroup = useCallback(async (group: Group, currentUser: User) => {
-    setActiveGroup(group)
-    setLoading(true)
-    try {
-      const [expenseResult, balanceResult] = await Promise.all([
-        request<{ expenses: Expense[] }>(`/groups/${group.id}/expenses?userId=${encodeURIComponent(currentUser.id)}`),
-        request<{ balances: Balance[]; payments: Payment[] }>(`/groups/${group.id}/balances?userId=${encodeURIComponent(currentUser.id)}`),
-      ])
-      setExpenses(expenseResult.expenses)
-      setBalances(balanceResult.balances)
-      setPayments(balanceResult.payments)
-      const updated = { ...group, expenseCount: expenseResult.expenses.length }
-      setActiveGroup(updated)
-      setGroups((current) => current.map((item) => item.id === group.id ? updated : item))
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not load this group.') }
-    finally { setLoading(false) }
-  }, [])
+  useEffect(() => {
+    const syncRoute = () => {
+      const path = window.location.pathname
+      const token = path.match(/^\/invite\/([^/]+)/)?.[1]
+      const planId = path.match(/^\/plans\/([^/]+)/)?.[1]
+      if (token) { void loadInvite(decodeURIComponent(token), user?.id); return }
+      if (planId && user) {
+        setLoading(true)
+        void request<{ plan: Plan }>(`/plans/${encodeURIComponent(planId)}?userId=${encodeURIComponent(user.id)}`).then(({ plan }) => { setActivePlan(plan); setScreen('plan') }).catch((error) => setNotice(error instanceof Error ? error.message : 'Could not open this plan.')).finally(() => setLoading(false))
+        return
+      }
+      if (path === '/plans') setScreen(user ? 'plans' : 'signin')
+      else if (path === '/plans/new') setScreen(user ? 'create' : 'signin')
+      else setScreen(user ? 'plans' : 'home')
+    }
+    syncRoute()
+    window.addEventListener('popstate', syncRoute)
+    return () => window.removeEventListener('popstate', syncRoute)
+  }, [loadInvite, user])
 
-  useEffect(() => { if (user) void refreshGroups(user) }, [user, refreshGroups])
-  useEffect(() => { if (!notice) return; const timeout = window.setTimeout(() => setNotice(''), 4200); return () => window.clearTimeout(timeout) }, [notice])
+  useEffect(() => { if (!user) return; void loadPlans(user).catch((error) => setNotice(error instanceof Error ? error.message : 'Could not load your plans.')) }, [user, loadPlans])
+  useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 4500); return () => window.clearTimeout(id) }, [notice])
 
-  const myBalance = useMemo(() => balances.find((balance) => balance.userId === user?.id)?.net ?? 0, [balances, user])
-
+  function navigate(path: string, next: Screen) { window.history.pushState({}, '', path); setScreen(next); window.scrollTo(0, 0) }
   async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setLoading(true)
+    event.preventDefault(); const form = new FormData(event.currentTarget); setLoading(true)
     try {
-      const result = await request<{ user: User }>('/dev/sign-in', { method: 'POST', body: JSON.stringify({ displayName: form.get('name'), email: form.get('email') }) })
-      setUser(result.user)
-      localStorage.setItem('ambagan-demo-user', JSON.stringify(result.user))
-      setNotice(`Welcome, ${result.user.displayName.split(' ')[0]}!`)
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Sign in failed.') }
-    finally { setLoading(false) }
+      const result = await request<{ user: User }>('/dev/sign-in', json({ displayName: form.get('name'), email: form.get('email') }))
+      setUser(result.user); localStorage.setItem('taraplan-demo-user', JSON.stringify(result.user)); localStorage.setItem('ambagan-demo-user', JSON.stringify(result.user))
+      if (afterSignIn) { const target = afterSignIn; setAfterSignIn(''); window.history.replaceState({}, '', target); if (target.startsWith('/invite/')) void loadInvite(decodeURIComponent(target.split('/').pop() ?? ''), result.user.id); else navigate('/plans', 'plans') }
+      else navigate('/plans', 'plans')
+      setNotice(`Welcome, ${result.user.displayName.split(' ')[0]}.`)
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not sign in.') } finally { setLoading(false) }
   }
+  function requireSignIn(path = window.location.pathname) { setAfterSignIn(path); navigate('/signin', 'signin') }
 
-  async function createGroup(event: FormEvent<HTMLFormElement>) {
+  async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return
-    const form = new FormData(event.currentTarget)
+    const form = new FormData(event.currentTarget); const mode = String(form.get('dateMode')) as 'poll' | 'fixed'
+    const dates = mode === 'poll' ? [...new Set(form.getAll('dates').map(String).filter(Boolean))] : []
     setLoading(true)
     try {
-      const result = await request<{ group: Group }>('/groups', { method: 'POST', body: JSON.stringify({ userId: user.id, name: form.get('name'), currency: form.get('currency') }) })
-      setGroups((current) => [result.group, ...current]); setScreen('groups'); await refreshGroup(result.group, user); setNotice('Your group is ready to go.')
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not create group.') }
-    finally { setLoading(false) }
+      const result = await request<{ plan: Plan }>('/plans', json({ userId: user.id, title: form.get('title'), note: form.get('note'), dateMode: mode, dates, fixedDate: form.get('fixedDate'), votingDeadline: form.get('votingDeadline') }))
+      setPlans((old) => [result.plan, ...old]); setActivePlan(result.plan); navigate(`/plans/${result.plan.id}`, 'plan'); setNotice('Your plan is ready. Share the invite when you’re ready.')
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not create the plan.') } finally { setLoading(false) }
   }
-
-  async function joinGroup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!user) return
-    const form = new FormData(event.currentTarget)
+  async function respond(response: 'joined' | 'declined') {
+    if (!user) { requireSignIn(`/invite/${inviteToken}`); return }
     setLoading(true)
     try {
-      const result = await request<{ group: Group }>('/groups/join', { method: 'POST', body: JSON.stringify({ userId: user.id, inviteCode: form.get('inviteCode') }) })
-      setGroups((current) => current.some((group) => group.id === result.group.id) ? current : [result.group, ...current]); setScreen('groups'); await refreshGroup(result.group, user); setNotice(`You joined ${result.group.name}.`)
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not join group.') }
-    finally { setLoading(false) }
+      const result = await request<{ plan: Plan }>(`/invites/${encodeURIComponent(inviteToken)}/respond`, json({ userId: user.id, response }))
+      if (response === 'joined') { setActivePlan(result.plan); setPlans((old) => [result.plan, ...old.filter((p) => p.id !== result.plan.id)]); navigate(`/plans/${result.plan.id}`, 'plan'); setNotice('You joined the plan. Pick every date you’re free.') }
+      else { setInvite({ ...invite!, viewerResponse: 'declined' }); setNotice('You declined the invitation. You can change your response from this link.') }
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not save your response.') } finally { setLoading(false) }
   }
-
-  async function addExpense(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!user || !activeGroup) return
-    const form = new FormData(event.currentTarget)
+  async function saveAvailability(dates: string[]) {
+    if (!user || !activePlan) return
     setLoading(true)
-    try {
-      await request(`/groups/${activeGroup.id}/expenses`, { method: 'POST', body: JSON.stringify({ userId: user.id, note: form.get('note'), amount: form.get('amount'), paidBy: user.id }) })
-      setScreen('groups'); await refreshGroup(activeGroup, user); setNotice('Expense added and split equally.')
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not add expense.') }
-    finally { setLoading(false) }
+    try { const result = await request<{ plan: Plan }>(`/plans/${activePlan.id}/availability`, json({ userId: user.id, dates })); setActivePlan(result.plan); setPlans((old) => old.map((item) => item.id === result.plan.id ? result.plan : item)); setNotice('Your availability is saved.') }
+    catch (error) { setNotice(error instanceof Error ? error.message : 'Could not save your dates.') } finally { setLoading(false) }
+  }
+  async function addDates(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!user || !activePlan) return
+    const data = new FormData(event.currentTarget); const dates = data.getAll('moreDates').map(String).filter(Boolean)
+    setLoading(true)
+    const formElement = event.currentTarget
+    const votingDeadline = String(data.get('votingDeadline') ?? '')
+    try { const result = await request<{ plan: Plan }>(`/plans/${activePlan.id}/dates`, json({ userId: user.id, dates, votingDeadline })); setActivePlan(result.plan); setPlans((old) => old.map((item) => item.id === result.plan.id ? result.plan : item)); formElement.reset(); setNotice('New date options added. Ask everyone to review them.') }
+    catch (error) { setNotice(error instanceof Error ? error.message : 'Could not add dates.') } finally { setLoading(false) }
+  }
+  async function copyInvite(plan: Plan) {
+    const token = plan.inviteToken
+    if (!token) { setNotice('Open this plan again to refresh its invite link.'); return }
+    const url = `${window.location.origin}/invite/${token}`
+    try { await navigator.clipboard.writeText(url); setNotice('Invite link copied. Send it to your group.') } catch { window.prompt('Copy and share this invitation link:', url) }
   }
 
-  if (!user) return <main className="auth-layout"><div className="auth-art"><div className="brand brand-light"><span className="brand-mark">a</span> ambagan</div><div className="auth-art-copy"><span className="eyebrow">GOOD TIMES, SHARED</span><h1>Make room for<br />more <em>memories.</em></h1><p>Keep the plans moving and the money part simple.</p><div className="art-orbit orbit-one">✦</div><div className="art-orbit orbit-two">₱</div><div className="art-orbit orbit-three">☺</div><div className="art-sun" /></div><div className="art-footer">Simple shared expenses for your favorite people.</div></div><section className="auth-panel"><form className="auth-card" onSubmit={signIn}><span className="eyebrow">YOUR CIRCLE, IN ONE PLACE</span><h2>Welcome to<br />Ambagan</h2><p className="muted">Sign in to see what your group is up to.</p><label>Your name<input name="name" placeholder="e.g. Alex Reyes" autoComplete="name" required minLength={2} /></label><label>Email address<input name="email" type="email" placeholder="you@example.com" autoComplete="email" required /></label><button className="button button-primary button-full" disabled={loading}>{loading ? 'Getting things ready…' : 'Continue'} <span aria-hidden="true">→</span></button><p className="fine-print">Local demo sign-in. No password or account is created.</p></form></section>{notice && <Toast text={notice} />}</main>
+  const heading = useMemo(() => screen === 'create' ? 'Start with the basics' : screen === 'plans' ? 'Plans worth looking forward to.' : '', [screen])
+  if (screen === 'signin') return <main className="auth-screen"><Brand onClick={() => navigate('/', 'home')} /><section className="auth-card"><span className="eyebrow">A LITTLE PLANNING GOES A LONG WAY</span><h1>Welcome to TaraPlan</h1><p>Sign in to create a plan or respond to your friend’s invitation.</p><form onSubmit={signIn}><label>Your name<input name="name" placeholder="e.g. Alex Rivera" required minLength={2} autoComplete="name" /></label><label>Email address<input name="email" type="email" placeholder="you@example.com" required autoComplete="email" /></label><button className="button primary full" disabled={loading}>{loading ? 'One moment…' : 'Continue'} <span>→</span></button></form><small>This prototype uses local demo sign-in. No password is needed.</small></section>{notice && <Toast text={notice} />}</main>
 
-  return <main className="app-shell"><aside className="sidebar"><a className="brand" href="#home" onClick={(event) => { event.preventDefault(); setActiveGroup(null); setScreen('groups') }}><span className="brand-mark">a</span> ambagan</a><div className="workspace-label">YOUR SPACE</div><button className={`nav-link ${!activeGroup ? 'selected' : ''}`} onClick={() => { setActiveGroup(null); setScreen('groups') }}><span className="nav-icon">▦</span> My groups <span className="nav-count">{groups.length}</span></button>{activeGroup && <button className="nav-link selected" onClick={() => { setActiveGroup(activeGroup); setScreen('groups') }}><span className="nav-icon">◉</span> {activeGroup.name}</button>}<div className="sidebar-spacer"/><div className="sidebar-note"><div className="note-sparkle">✦</div><strong>Good plans<br />start together.</strong><span>Keep your next get-together easy.</span></div><button className="profile-button" onClick={() => { setUser(null); setActiveGroup(null); localStorage.removeItem('ambagan-demo-user') }}><span className="avatar avatar-violet">{initials(user.displayName)}</span><span className="profile-copy"><strong>{user.displayName}</strong><small>{user.email}</small></span><span className="profile-menu">⌄</span></button></aside>
-    <section className="main-panel"><header className="topbar"><div className="breadcrumbs"><span>Ambagan</span><b>/</b><strong>{activeGroup?.name ?? 'My groups'}</strong></div><div className="topbar-right"><span className="status-dot"/> All caught up <span className="topbar-divider"/><span className="avatar avatar-violet avatar-small">{initials(user.displayName)}</span></div></header><div className="content">
-      {activeGroup ? <>
-        <div className="page-heading group-heading"><div><button className="back-link" onClick={() => { setActiveGroup(null); setScreen('groups') }}>← All groups</button><div className="heading-row"><div className="group-cover">{activeGroup.name[0]?.toUpperCase()}</div><div><span className="eyebrow">YOUR GROUP</span><h1>{activeGroup.name}</h1><p className="muted">{activeGroup.members.length} members <span className="dot-sep">·</span> {activeGroup.expenseCount} expenses</p></div></div></div><div className="heading-actions"><button className="button button-secondary" onClick={async () => { try { await navigator.clipboard.writeText(activeGroup.inviteCode); setNotice(`Invite code ${activeGroup.inviteCode} copied.`) } catch { setNotice(`Share this invite code: ${activeGroup.inviteCode}`) } }}>↗ Share invite</button><button className="button button-primary" onClick={() => setScreen('expense')}>＋ Add expense</button></div></div>
-        <div className="balance-banner"><div className="balance-icon">↗</div><div><span className="banner-label">YOUR GROUP BALANCE</span><strong className={myBalance >= 0 ? 'positive' : 'negative'}>{myBalance === 0 ? 'All settled up' : `${myBalance > 0 ? '+' : '−'}${money(Math.abs(myBalance), activeGroup.currency)}`}</strong></div><span className="banner-help">{myBalance > 0 ? 'You are owed in this group' : myBalance < 0 ? 'You owe in this group' : 'No one owes anything right now'}</span><span className="banner-spark">✳</span></div>
-        <div className="dashboard-grid"><section className="card activity-card"><div className="card-heading"><div><span className="eyebrow">THE BREAKDOWN</span><h2>Recent expenses</h2></div><button className="text-button" onClick={() => setScreen('expense')}>＋ Add new</button></div>{expenses.length ? <div className="expense-list">{expenses.map((expense) => <div className="expense-row" key={expense.id}><div className="expense-symbol">{expense.note.toLowerCase().includes('food') || expense.note.toLowerCase().includes('dinner') ? '♨' : '✦'}</div><div className="expense-main"><strong>{expense.note}</strong><span>Paid by {expense.paidBy === user.id ? 'you' : expense.paidByName} <i>·</i> split between {expense.shares.length}</span></div><strong className="expense-amount">{money(expense.amountCentavos, activeGroup.currency)}</strong></div>)}</div> : <EmptyState icon="✦" title="No expenses yet" detail="Add your first shared expense to get the group started." action="Add an expense" onClick={() => setScreen('expense')} />}</section>
-          <div className="right-column"><section className="card members-card"><div className="card-heading"><div><span className="eyebrow">THE CIRCLE</span><h2>Members <span className="count-pill">{activeGroup.members.length}</span></h2></div><button className="icon-button" aria-label="Copy invite code" onClick={() => { void navigator.clipboard.writeText(activeGroup.inviteCode); setNotice(`Invite code ${activeGroup.inviteCode} copied.`) }}>＋</button></div><div className="member-list">{activeGroup.members.map((member, index) => { const net = balances.find((item) => item.userId === member.id)?.net ?? 0; return <div className="member-row" key={member.id}><span className={`avatar avatar-${index % 4}`}>{initials(member.displayName)}</span><span className="member-name"><strong>{member.displayName}{member.id === user.id ? ' (you)' : ''}</strong><small>{member.id === activeGroup.members[0]?.id ? 'Group owner' : 'Member'}</small></span><span className={`member-net ${net > 0 ? 'positive' : net < 0 ? 'negative' : ''}`}>{net ? `${net > 0 ? '+' : '−'}${money(Math.abs(net), activeGroup.currency)}` : '—'}</span></div> })}</div><button className="invite-link" onClick={() => { void navigator.clipboard.writeText(activeGroup.inviteCode); setNotice(`Share code ${activeGroup.inviteCode} with your group.`) }}>Share invite code <span>{activeGroup.inviteCode} ↗</span></button></section><section className="card settle-card"><div className="settle-orb">↔</div><span className="eyebrow">KEEP IT EVEN</span><h3>Suggested paybacks</h3>{payments.length ? payments.map((payment, index) => <div className="payment-row" key={`${payment.from}-${payment.to}-${index}`}><span>{payment.from === user.id ? 'You' : payment.fromName} pays</span><strong>{money(payment.amountCentavos, activeGroup.currency)}</strong><span>to {payment.to === user.id ? 'you' : payment.toName}</span></div>) : <p className="muted small">You’re all square for now. Add an expense and we’ll figure out the rest.</p>}</section></div></div>
-      </> : <>
-        <div className="page-heading"><div><span className="eyebrow">THURSDAY, DECEMBER 4</span><h1>Hey, {user.displayName.split(' ')[0]} <span className="wave">✳</span></h1><p className="muted">Your favorite people and plans, all in one place.</p></div><div className="heading-actions"><button className="button button-secondary" onClick={() => setScreen('join')}>↗ Join a group</button><button className="button button-primary" onClick={() => setScreen('new-group')}>＋ Create group</button></div></div>
-        <div className="welcome-strip"><div className="welcome-decoration">✳</div><div><span className="eyebrow">LITTLE PLANS, BIG MEMORIES</span><h2>Better together.</h2><p>Start a group for your next meal, trip, or just because.</p></div><button className="button button-light" onClick={() => setScreen('new-group')}>Start a group <span>→</span></button></div>
-        <div className="section-title"><div><span className="eyebrow">YOUR PEOPLE</span><h2>My groups <span className="count-pill">{groups.length}</span></h2></div><button className="text-button" onClick={() => setScreen('join')}>Have an invite code? <span>Join group →</span></button></div>
-        {loading && !groups.length ? <div className="loading-card">Loading your groups…</div> : groups.length ? <div className="group-grid">{groups.map((group, index) => <button className="group-card" key={group.id} onClick={() => void refreshGroup(group, user)}><div className={`group-art art-${index % 4}`}><span>{group.name[0]?.toUpperCase()}</span><i>✳</i><b>✦</b></div><div className="group-card-body"><div className="group-card-title"><h3>{group.name}</h3><span className="arrow-circle">↗</span></div><p className="muted">{group.members.length} members <span className="dot-sep">·</span> {group.expenseCount} expenses</p><div className="group-card-footer"><div className="avatar-stack">{group.members.slice(0, 3).map((member, i) => <span className={`avatar avatar-${i % 4}`} key={member.id}>{initials(member.displayName)}</span>)}</div><span className="currency-chip">{group.currency}</span></div></div></button>)}</div> : <div className="empty-groups"><div className="empty-illustration"><span>✳</span><i>☺</i><b>₱</b></div><h2>Your groups will feel right at home.</h2><p>Create a group for your next plan or join one with an invite code.</p><div className="empty-actions"><button className="button button-primary" onClick={() => setScreen('new-group')}>＋ Create your first group</button><button className="button button-secondary" onClick={() => setScreen('join')}>Join with an invite</button></div></div>}
-      </>}
-      </div></section>
-      {screen !== 'groups' && <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setScreen('groups') }}><section className="modal" role="dialog" aria-modal="true"><button className="modal-close" aria-label="Close" onClick={() => setScreen('groups')}>×</button><span className="eyebrow">{screen === 'new-group' ? 'BRING YOUR PEOPLE TOGETHER' : screen === 'join' ? 'YOUR PEOPLE INVITED YOU' : 'ADD TO THE GROUP TAB'}</span><h2>{screen === 'new-group' ? 'Create a group' : screen === 'join' ? 'Join a group' : 'Add an expense'}</h2><p className="muted modal-intro">{screen === 'new-group' ? 'Give this little corner of Ambagan a name.' : screen === 'join' ? 'Enter the invite code shared by your group owner.' : `Everyone in ${activeGroup?.name} will get an equal share.`}</p>{screen === 'new-group' && <form onSubmit={createGroup}><label>Group name<input name="name" placeholder="e.g. Weekend in La Union" required maxLength={60} autoFocus /></label><label>Currency<select name="currency" defaultValue="PHP"><option value="PHP">PHP — Philippine peso</option><option value="USD">USD — US dollar</option><option value="SGD">SGD — Singapore dollar</option></select></label><button className="button button-primary button-full" disabled={loading}>{loading ? 'Creating…' : 'Create group'} <span>→</span></button></form>}{screen === 'join' && <form onSubmit={joinGroup}><label>Invite code<input name="inviteCode" placeholder="e.g. 8F4K2Q" required minLength={4} maxLength={12} autoFocus /></label><button className="button button-primary button-full" disabled={loading}>{loading ? 'Joining…' : 'Join group'} <span>→</span></button></form>}{screen === 'expense' && <form onSubmit={addExpense}><label>What was it for?<input name="note" placeholder="e.g. Dinner at Aling Nena’s" required maxLength={100} autoFocus /></label><label>Total amount<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required /></label><div className="split-preview"><span>Equal split among {activeGroup?.members.length} members</span><strong>{money(0, activeGroup?.currency)}</strong></div><button className="button button-primary button-full" disabled={loading}>{loading ? 'Adding…' : 'Add expense'} <span>→</span></button></form>}</section></div>}
-      {notice && <Toast text={notice} />}
-    </main>
+  if (screen === 'home') return <main className="landing"><header className="site-header"><Brand onClick={() => navigate('/', 'home')} /><div className="site-actions"><button className="button quiet" onClick={() => user ? navigate('/plans', 'plans') : navigate('/signin', 'signin')}>Sign in</button><button className="button primary" onClick={() => user ? navigate('/plans/new', 'create') : requireSignIn('/plans/new')}>Make a plan <span>→</span></button></div></header><section className="hero"><div className="hero-copy"><span className="eyebrow">GOOD PLANS START WITH A NOTE</span><h1>Make a plan<br />everyone can <em>say yes to.</em></h1><p>Bring the idea, dates, and little details together. Your group makes the plan as it goes.</p><div className="hero-actions"><button className="button primary" onClick={() => user ? navigate('/plans/new', 'create') : requireSignIn('/plans/new')}>Create a plan <span>→</span></button><button className="button outline" onClick={() => navigate('/plans', 'plans')}>See my plans</button></div><div className="hero-note"><span className="note-icon">✳</span><span><strong>Plans made together.</strong><br />No one has to figure it all out alone.</span></div></div><div className="hero-art" aria-label="An example of a shared group plan"><div className="art-sun"/><div className="art-wave"/><div className="floating-note note-top"><span className="note-tag">A DAY OUT</span><strong>Beach day,<br />if we’re all free</strong><span className="note-foot">4 dates to check · 8 people</span></div><div className="floating-note note-bottom"><span className="avatar-dot">A</span><span><strong>Alex shared a plan</strong><small>Pick every date that works</small></span><span className="tiny-check">✓</span></div><span className="art-sticker">together<br />is the plan</span></div></section><section className="landing-bottom"><span>FROM “WE SHOULD”</span><span className="line"/><span>TO A DAY THAT WORKS</span><span className="line"/><span>ONE EASY STEP AT A TIME</span></section>{notice && <Toast text={notice} />}</main>
+
+  if (screen === 'invite') return <main className="invite-screen"><Brand onClick={() => navigate('/', 'home')} /><section className="invite-card"><span className="eyebrow">YOU’RE INVITED</span>{loading && !invite ? <h1>Opening your invitation…</h1> : invite ? <><h1>{invite.title}</h1><p className="invite-by">A plan from <strong>{invite.ownerName}</strong></p>{invite.note && <p className="invite-note">{invite.note}</p>}<div className="invite-facts"><div><span>DATE</span><strong>{invite.dateMode === 'fixed' ? prettyDate(invite.fixedDate!) : `${invite.dates.length} dates to check`}</strong></div><div><span>PEOPLE</span><strong>{invite.joinedCount} joined</strong></div></div>{invite.dateMode === 'poll' && <div className="invite-date-list"><span className="eyebrow">DATES IN THE POLL</span>{invite.dates.map((date) => <div key={date}>{prettyDate(date)}<span>{invite.availabilityCounts.find((item) => item.date === date)?.count ?? 0} free</span></div>)}</div>}{invite.viewerResponse === 'joined' ? <><div className="accepted"><span>✓</span><div><strong>You’re on the plan.</strong><small>Change your date choices anytime before the voting deadline.</small></div></div><button className="button primary full" onClick={() => { setActivePlan(invite); setPlans((old) => [invite, ...old.filter((plan) => plan.id !== invite.id)]); navigate(`/plans/${invite.id}`, 'plan') }}>Open the plan <span>→</span></button></> : <div className="invite-actions"><button className="button primary full" disabled={loading} onClick={() => void respond('joined')}>{invite.viewerResponse === 'declined' ? 'Change to joining' : 'Join this plan'} <span>→</span></button>{invite.viewerResponse !== 'declined' && <button className="button quiet full" disabled={loading} onClick={() => void respond('declined')}>Can’t make it</button>}</div>}<p className="invite-help">You can update your response later using this same invitation.</p></> : <><h1>This invitation isn’t available.</h1><p>Ask the organizer for a fresh invite link.</p></>}</section>{notice && <Toast text={notice} />}</main>
+
+  return <main className="workspace"><header className="workspace-header"><Brand onClick={() => navigate('/plans', 'plans')} /><nav><button className={screen === 'plans' ? 'nav-active' : ''} onClick={() => navigate('/plans', 'plans')}>My plans</button></nav><div className="user-menu"><span className="user-name">{user?.displayName}</span><button className="avatar" aria-label="Sign out" title="Sign out" onClick={() => { setUser(null); localStorage.removeItem('taraplan-demo-user'); navigate('/', 'home') }}>{user?.displayName.slice(0, 1).toUpperCase()}</button></div></header><div className="workspace-content">
+    {screen === 'plans' && <><div className="page-title"><div><span className="eyebrow">YOUR PEOPLE, YOUR PLANS</span><h1>{heading}</h1><p>Little get-togethers, thought through together.</p></div><button className="button primary" onClick={() => navigate('/plans/new', 'create')}>＋ New plan</button></div>{loading && !plans.length ? <div className="empty-panel">Loading your plans…</div> : plans.length ? <div className="plan-grid">{plans.map((plan) => <button className="plan-card" key={plan.id} onClick={() => { setActivePlan(plan); navigate(`/plans/${plan.id}`, 'plan') }}><span className="plan-spark">✳</span><span className="eyebrow">{plan.dateMode === 'fixed' ? 'DATE SET' : 'FINDING A DATE'}</span><h2>{plan.title}</h2><p>{plan.note || 'A little space for the details to take shape.'}</p><div className="plan-card-bottom"><span>{plan.dateMode === 'fixed' ? prettyDate(plan.fixedDate!) : `${plan.dates.length} date options`}</span><span>{plan.joinedCount} {plan.joinedCount === 1 ? 'person' : 'people'} <b>→</b></span></div></button>)}</div> : <div className="empty-panel"><span className="empty-doodle">✳</span><h2>Nothing on the calendar yet.</h2><p>Start with an idea. Your friends can help shape the rest.</p><button className="button primary" onClick={() => navigate('/plans/new', 'create')}>Create your first plan <span>→</span></button></div>}</>}
+    {screen === 'create' && <><button className="back" onClick={() => navigate('/plans', 'plans')}>← Back to my plans</button><div className="form-layout"><section className="form-intro"><span className="eyebrow">A PLAN TAKES SHAPE TOGETHER</span><h1>{heading}</h1><p>Start with what you know. You can sort out the rest with everyone you invite.</p><div className="form-aside"><span>01</span><p><strong>Keep it simple.</strong><br />Name the idea and add dates if they’re still flexible.</p></div></section><form className="plan-form" onSubmit={createPlan}><label>What are you planning?<input name="title" required minLength={3} maxLength={100} placeholder="e.g. A free day we can all say yes to" /></label><label>A note for your group <span className="optional">Optional</span><textarea name="note" maxLength={500} rows={3} placeholder="Any context, ideas, or things to keep in mind?" /></label><DateModeFields /><button className="button primary full" disabled={loading}>{loading ? 'Making your plan…' : 'Create plan'} <span>→</span></button><p className="form-privacy">TaraPlan helps your group decide. It doesn’t collect or move money.</p></form></div></>}
+    {screen === 'plan' && activePlan && <><button className="back" onClick={() => navigate('/plans', 'plans')}>← My plans</button><div className="plan-head"><div><span className="eyebrow">{activePlan.dateMode === 'fixed' ? `DATE SET · ${prettyDate(activePlan.fixedDate!)}` : 'PICK A DATE TOGETHER'}</span><h1>{activePlan.title}</h1>{activePlan.note && <p>{activePlan.note}</p>}<span className="muted">Created by {activePlan.ownerName} · {activePlan.joinedCount} {activePlan.joinedCount === 1 ? 'person' : 'people'}</span></div><button className="button primary" onClick={() => void copyInvite(activePlan)}>↗ Invite people</button></div>{activePlan.dateMode === 'poll' && <section className="section-card"><div className="section-heading"><div><span className="eyebrow">01 / FIND A DATE</span><h2>When can everyone make it?</h2></div><div className="poll-status">{activePlan.availabilityReplyCount} / {activePlan.joinedCount} replied{activePlan.votingDeadline && <span>Replies by {prettyDate(activePlan.votingDeadline)}</span>}</div></div><p className="section-copy">Pick every date you’re free. You can change your choices later.</p><div className="date-options">{activePlan.dates.map((date) => { const picked = activePlan.myAvailability?.includes(date); const count = activePlan.availabilityCounts.find((item) => item.date === date)?.count ?? 0; return <button key={date} className={`date-option ${picked ? 'picked' : ''}`} disabled={loading} onClick={() => void saveAvailability(picked ? (activePlan.myAvailability ?? []).filter((d) => d !== date) : [...(activePlan.myAvailability ?? []), date])}><span>{prettyDate(date)}</span><strong>{count} free</strong><span className="pick-mark">{picked ? '✓' : '+'}</span></button> })}</div>{activePlan.dates.length === 0 && <p className="soft-warning">No date options yet. The organizer can add some below.</p>}{activePlan.dates.length > 0 && <p className="date-recovery">{activePlan.ownerId === user?.id ? 'No date works for everyone? Add more options below, then share the plan again.' : 'None of these dates work? Let the organizer know so they can add more options.'}</p>}{activePlan.ownerId === user?.id && <form className="add-dates" onSubmit={addDates}><div className="add-date-fields"><label>Add date options <small>You can add dates after the poll starts.</small><div className="date-inputs"><input type="date" name="moreDates" min={localDate()} required /><input type="date" name="moreDates" min={localDate()} /></div></label><label>{activePlan.votingDeadline && activePlan.votingDeadline < localDate() ? 'Reopen replies until' : 'Extend reply deadline'} <small>{activePlan.votingDeadline && activePlan.votingDeadline < localDate() ? 'Set a new date so everyone can respond.' : 'Optional. Leave blank to keep the current deadline.'}</small><input type="date" name="votingDeadline" min={localDate()} required={Boolean(activePlan.votingDeadline && activePlan.votingDeadline < localDate())} /></label></div><button className="button outline" disabled={loading}>＋ Add dates</button></form>}</section>}{activePlan.dateMode === 'fixed' && <section className="section-card fixed-date-card"><span className="eyebrow">THE DAY IS SET</span><h2>{prettyDate(activePlan.fixedDate!)}</h2><p>Share the plan with your group so everyone has the details.</p><button className="button outline" onClick={() => void copyInvite(activePlan)}>↗ Copy invite link</button></section>}<div className="next-steps"><span className="step-number">02</span><div><strong>Next, gather the little details.</strong><p>We’ll build the plan checklist and shared costs after this planning flow.</p></div><span className="coming-soon">UP NEXT</span></div></>}
+  </div>{notice && <Toast text={notice} />}</main>
 }
 
-function EmptyState({ icon, title, detail, action, onClick }: { icon: string; title: string; detail: string; action: string; onClick: () => void }) { return <div className="empty-state"><span className="empty-state-icon">{icon}</span><strong>{title}</strong><p>{detail}</p><button className="text-button" onClick={onClick}>{action} →</button></div> }
-function Toast({ text }: { text: string }) { return <div className="toast" role="status"><span>✳</span>{text}</div> }
-
+function DateModeFields() {
+  const [mode, setMode] = useState<'poll' | 'fixed'>('poll')
+  return <>
+    <fieldset><legend>How should you choose the date?</legend>
+      <label className="choice"><input type="radio" name="dateMode" value="poll" checked={mode === 'poll'} onChange={() => setMode('poll')} /><span><strong>Find a day that works</strong><small>Everyone can pick all dates they’re free.</small></span></label>
+      <label className="choice"><input type="radio" name="dateMode" value="fixed" checked={mode === 'fixed'} onChange={() => setMode('fixed')} /><span><strong>The date is already set</strong><small>Add one confirmed date for everyone.</small></span></label>
+    </fieldset>
+    <div className={mode === 'poll' ? '' : 'hidden'}>
+      <label>Possible dates <span className="optional">Add one or more</span><div className="date-inputs"><input type="date" name="dates" min={localDate()} required={mode === 'poll'} /><input type="date" name="dates" min={localDate()} /><input type="date" name="dates" min={localDate()} /></div><small className="field-help">Your group can choose every date that works for them.</small></label>
+      <label>Voting deadline <span className="optional">Optional</span><input type="date" name="votingDeadline" min={localDate()} /></label>
+    </div>
+    <div className={mode === 'fixed' ? '' : 'hidden'}><label>Confirmed event date<input type="date" name="fixedDate" min={localDate()} required={mode === 'fixed'} /></label></div>
+  </>
+}
+function Brand({ onClick }: { onClick: () => void }) { return <button className="brand" onClick={onClick}><span className="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 25 20 15l10 10"/><circle cx="10" cy="25" r="3"/><circle cx="20" cy="15" r="3"/><circle cx="30" cy="25" r="4"/></svg></span><span>TaraPlan</span></button> }
+function Toast({ text }: { text: string }) { return <div className="toast" role="status">{text}</div> }
 export default App

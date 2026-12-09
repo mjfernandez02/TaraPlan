@@ -4,12 +4,60 @@ import Fastify, { type FastifyRequest } from 'fastify'
 type User = { id: string; displayName: string; email: string }
 type Group = { id: string; name: string; currency: string; inviteCode: string; ownerId: string; memberIds: string[]; createdAt: string }
 type Expense = { id: string; groupId: string; note: string; amountCentavos: number; paidBy: string; createdAt: string; shares: { userId: string; amountCentavos: number }[] }
+type PlanResponse = 'joined' | 'declined'
+type Plan = {
+  id: string
+  title: string
+  note: string
+  dateMode: 'poll' | 'fixed'
+  dates: string[]
+  fixedDate?: string
+  votingDeadline?: string
+  createdAt: string
+  ownerId: string
+  inviteToken: string
+  memberIds: string[]
+  responses: Map<string, PlanResponse>
+  availability: Map<string, Set<string>>
+}
 
 const app = Fastify({ logger: true, bodyLimit: 64 * 1024 })
 const users = new Map<string, User>()
 const emailIndex = new Map<string, string>()
 const groups = new Map<string, Group>()
 const expenses: Expense[] = []
+const plans = new Map<string, Plan>()
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function publicPlan(plan: Plan, viewerId?: string, includeInviteToken = false) {
+  return {
+    id: plan.id,
+    title: plan.title,
+    note: plan.note,
+    dateMode: plan.dateMode,
+    dates: plan.dateMode === 'poll' ? plan.dates : [],
+    fixedDate: plan.fixedDate,
+    votingDeadline: plan.votingDeadline,
+    createdAt: plan.createdAt,
+    ownerId: plan.ownerId,
+    ownerName: users.get(plan.ownerId)?.displayName ?? 'Plan organizer',
+    joinedCount: plan.memberIds.length,
+    availabilityReplyCount: plan.availability.size,
+    inviteToken: includeInviteToken ? plan.inviteToken : undefined,
+    viewerResponse: viewerId ? plan.responses.get(viewerId) ?? (plan.memberIds.includes(viewerId) ? 'joined' : 'pending') : undefined,
+    availabilityCounts: plan.dates.map((date) => ({ date, count: [...plan.availability.values()].filter((dates) => dates.has(date)).length })),
+    myAvailability: viewerId ? [...(plan.availability.get(viewerId) ?? [])] : undefined,
+  }
+}
+
+function validDateList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 20 && value.every(validDate) && new Set(value).size === value.length
+}
 
 app.addHook('onRequest', async (request, reply) => {
   reply.header('Access-Control-Allow-Origin', request.headers.origin ?? '*')
@@ -31,7 +79,7 @@ function groupForUser(groupId: string, userId: string) {
   return { group }
 }
 
-app.get('/health', async () => ({ status: 'ok', service: 'ambagan-api' }))
+app.get('/health', async () => ({ status: 'ok', service: 'taraplan-api' }))
 
 // Local prototype identity only; replace with a managed auth provider before deployment.
 app.post('/dev/sign-in', async (request, reply) => {
@@ -48,6 +96,125 @@ app.post('/dev/sign-in', async (request, reply) => {
     user.displayName = displayName
   }
   return { user }
+})
+
+app.post('/plans', async (request, reply) => {
+  const body = bodyOf<{ userId?: unknown; title?: unknown; note?: unknown; dateMode?: unknown; dates?: unknown; fixedDate?: unknown; votingDeadline?: unknown }>(request)
+  const user = getUser(body.userId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before creating a plan.' })
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  const note = typeof body.note === 'string' ? body.note.trim() : ''
+  if (title.length < 3 || title.length > 100) return reply.code(400).send({ error: 'Plan titles must be between 3 and 100 characters.' })
+  if (note.length > 500) return reply.code(400).send({ error: 'Keep the group note under 500 characters.' })
+  if (body.dateMode !== 'poll' && body.dateMode !== 'fixed') return reply.code(400).send({ error: 'Choose a date poll or a fixed date.' })
+  if (body.dateMode === 'poll' && !validDateList(body.dates)) return reply.code(400).send({ error: 'Add at least one valid date option.' })
+  if (body.dateMode === 'fixed' && !validDate(body.fixedDate)) return reply.code(400).send({ error: 'Choose a valid event date.' })
+  if (body.votingDeadline !== undefined && body.votingDeadline !== '' && !validDate(body.votingDeadline)) return reply.code(400).send({ error: 'Choose a valid voting deadline or leave it empty.' })
+  if (validDate(body.votingDeadline) && body.votingDeadline < new Date().toISOString().slice(0, 10)) return reply.code(400).send({ error: 'The voting deadline must be today or later.' })
+
+  const plan: Plan = {
+    id: randomUUID(),
+    title,
+    note,
+    dateMode: body.dateMode,
+    dates: body.dateMode === 'poll' ? [...new Set(body.dates as string[])] : [],
+    ...(body.dateMode === 'fixed' ? { fixedDate: body.fixedDate as string } : {}),
+    ...(validDate(body.votingDeadline) ? { votingDeadline: body.votingDeadline } : {}),
+    createdAt: new Date().toISOString(),
+    ownerId: user.id,
+    inviteToken: randomBytes(18).toString('base64url'),
+    memberIds: [user.id],
+    responses: new Map([[user.id, 'joined']]),
+    availability: new Map(),
+  }
+  plans.set(plan.id, plan)
+  return reply.code(201).send({ plan: publicPlan(plan, user.id, true) })
+})
+
+app.get('/plans', async (request, reply) => {
+  const { userId } = request.query as { userId?: string }
+  if (!getUser(userId)) return reply.code(401).send({ error: 'Sign in to view your plans.' })
+  const list = [...plans.values()]
+    .filter((plan) => plan.memberIds.includes(userId!))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((plan) => publicPlan(plan, userId, true))
+  return { plans: list }
+})
+
+app.get('/plans/:planId', async (request, reply) => {
+  const { planId } = request.params as { planId: string }
+  const { userId } = request.query as { userId?: string }
+  const plan = plans.get(planId)
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  if (!getUser(userId)) return reply.code(401).send({ error: 'Sign in to view this plan.' })
+  if (!plan.memberIds.includes(userId!)) return reply.code(403).send({ error: 'Join this plan to see its details.' })
+  return { plan: publicPlan(plan, userId, true) }
+})
+
+app.get('/invites/:token', async (request, reply) => {
+  const { token } = request.params as { token: string }
+  const { userId } = request.query as { userId?: string }
+  const plan = [...plans.values()].find((item) => item.inviteToken === token)
+  if (!plan) return reply.code(404).send({ error: 'This invite link is unavailable. Ask the organizer for a new link.' })
+  const { inviteToken: _inviteToken, myAvailability: _myAvailability, ...preview } = publicPlan(plan, getUser(userId)?.id)
+  return { plan: preview }
+})
+
+app.post('/invites/:token/respond', async (request, reply) => {
+  const { token } = request.params as { token: string }
+  const body = bodyOf<{ userId?: unknown; response?: unknown }>(request)
+  const user = getUser(body.userId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before responding to this invitation.' })
+  if (body.response !== 'joined' && body.response !== 'declined') return reply.code(400).send({ error: 'Choose whether to join or decline this invitation.' })
+  const plan = [...plans.values()].find((item) => item.inviteToken === token)
+  if (!plan) return reply.code(404).send({ error: 'This invite link is unavailable. Ask the organizer for a new link.' })
+  if (user.id === plan.ownerId && body.response === 'declined') return reply.code(400).send({ error: 'The organizer cannot decline their own plan.' })
+  plan.responses.set(user.id, body.response)
+  if (body.response === 'joined' && !plan.memberIds.includes(user.id)) plan.memberIds.push(user.id)
+  if (body.response === 'declined') {
+    plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id)
+    plan.availability.delete(user.id)
+  }
+  return { plan: publicPlan(plan, user.id, true) }
+})
+
+app.post('/plans/:planId/availability', async (request, reply) => {
+  const { planId } = request.params as { planId: string }
+  const body = bodyOf<{ userId?: unknown; dates?: unknown }>(request)
+  const user = getUser(body.userId)
+  if (!user) return reply.code(401).send({ error: 'Sign in to update your availability.' })
+  const plan = plans.get(planId)
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  if (!plan.memberIds.includes(user.id)) return reply.code(403).send({ error: 'Join the plan before sharing your availability.' })
+  if (plan.dateMode !== 'poll') return reply.code(400).send({ error: 'This plan uses a fixed date.' })
+  if (plan.votingDeadline && plan.votingDeadline < new Date().toISOString().slice(0, 10)) return reply.code(409).send({ error: 'Voting has closed. Ask the organizer if the poll can be reopened.' })
+  if (!Array.isArray(body.dates) || body.dates.length > 20 || !body.dates.every(validDate) || body.dates.some((date) => !plan.dates.includes(date))) {
+    return reply.code(400).send({ error: 'Choose from the dates currently in this poll.' })
+  }
+  plan.availability.set(user.id, new Set(body.dates as string[]))
+  return { plan: publicPlan(plan, user.id, true) }
+})
+
+app.post('/plans/:planId/dates', async (request, reply) => {
+  const { planId } = request.params as { planId: string }
+  const body = bodyOf<{ userId?: unknown; dates?: unknown; votingDeadline?: unknown }>(request)
+  const user = getUser(body.userId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before adding dates.' })
+  const plan = plans.get(planId)
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  if (plan.ownerId !== user.id) return reply.code(403).send({ error: 'Only the organizer can add date options.' })
+  if (plan.dateMode !== 'poll') return reply.code(400).send({ error: 'This plan uses a fixed date.' })
+  if (!validDateList(body.dates)) return reply.code(400).send({ error: 'Add at least one valid date option.' })
+  if (body.votingDeadline !== undefined && body.votingDeadline !== '' && !validDate(body.votingDeadline)) return reply.code(400).send({ error: 'Choose a valid reply deadline or leave it empty.' })
+  if (validDate(body.votingDeadline) && body.votingDeadline < new Date().toISOString().slice(0, 10)) return reply.code(400).send({ error: 'The reply deadline must be today or later.' })
+  const pollClosed = Boolean(plan.votingDeadline && plan.votingDeadline < new Date().toISOString().slice(0, 10))
+  if (pollClosed && !validDate(body.votingDeadline)) return reply.code(409).send({ error: 'This poll is closed. Add a new reply deadline to reopen date voting.' })
+  const added = (body.dates as string[]).filter((date) => !plan.dates.includes(date))
+  if (!added.length) return reply.code(409).send({ error: 'Those dates are already in the poll.' })
+  if (plan.dates.length + added.length > 20) return reply.code(400).send({ error: 'A date poll can have up to 20 options.' })
+  plan.dates.push(...added)
+  if (validDate(body.votingDeadline)) plan.votingDeadline = body.votingDeadline
+  return { plan: publicPlan(plan, user.id, true) }
 })
 
 app.get('/groups', async (request, reply) => {
