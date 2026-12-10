@@ -1,0 +1,164 @@
+/* Shared cost, budget, and contribution details. */
+.event-empty {
+  display: grid;
+  gap: 5px;
+  padding: 22px;
+  background: #fff;
+  border: 1px dashed #dbe4d8;
+  border-radius: 12px;
+}
+.event-empty strong {
+  font: 400 17px var(--serif);
+}
+.event-empty span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.cost-table-head,
+.cost-row {
+  display: grid;
+  grid-template-columns:
+    minmax(130px, 1.5fr) minmax(90px, 0.7fr) minmax(120px, 1fr)
+    minmax(105px, 0.8fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 17px;
+}
+.cost-table-head {
+  background: #f3f6ef;
+  color: var(--green);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.cost-row {
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+}
+.cost-row > strong {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+}
+.cost-row > b {
+  font-size: 11px;
+}
+.cost-row .status-pill {
+  min-width: 80px;
+}
+.budget-panel {
+  padding: 25px;
+  margin: 45px 0 0;
+}
+.budget-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px;
+}
+.budget-summary h2 {
+  font: 400 31px var(--serif);
+  margin: 10px 0 5px;
+}
+.budget-summary h2 small {
+  font:
+    400 10px "DM Sans",
+    sans-serif;
+  color: var(--muted);
+}
+.budget-summary p,
+.budget-note {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 0;
+}
+.progress-copy {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.progress-copy strong {
+  font: 400 24px var(--serif);
+  color: var(--green);
+}
+.budget-track {
+  height: 12px;
+  border-radius: 10px;
+  background: #edf0e9;
+  margin: 20px 0 10px;
+  overflow: hidden;
+}
+.budget-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transition: width 0.25s;
+}
+.budget-note {
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+.contribution-list {
+  border-top: 1px solid var(--line);
+}
+.contribution-heading,
+.contribution-row {
+  display: grid;
+  grid-template-columns:
+    minmax(115px, 1.1fr) minmax(85px, 0.8fr) minmax(120px, 1fr)
+    minmax(95px, 0.9fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 9px;
+}
+.contribution-heading {
+  color: var(--green);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.contribution-row {
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+}
+.contribution-row > strong {
+  font-size: 10px;
+}
+.contribution-row small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.contribution-row .status-pill {
+  min-width: 105px;
+}
+.proof-preview,
+.proof-view {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 9px;
+  margin: 12px auto;
+  background: var(--cream);
+}
+.existing-proof {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  background: var(--cream);
+  border-radius: 8px;
+  font-size: 10px;
+}
+.existing-proof button {
+  border: 0;
+  background: none;
+  color: #a75d46;
+  font-size: 9px;
+}
+.event-dialog {
+  width: min(520px, 100%);
+}

@@ -1,0 +1,111 @@
+/* Shared colors, typography, and reusable controls. */
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap");
+:root {
+  --ink: #203b36;
+  --green: #32685d;
+  --lime: #d8ef7b;
+  --cream: #f8f6ef;
+  --paper: #fff;
+  --muted: #78837e;
+  --line: #e1e7df;
+  --blue: #e4eff0;
+  --peach: #fbe9e1;
+  --serif: "DM Serif Display", Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #a7cda4;
+  outline-offset: 3px;
+}
+body {
+  margin: 0;
+}
+.eyebrow {
+  font-size: 10px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  color: var(--green);
+}
+.brand {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 23px var(--serif);
+  padding: 0;
+  white-space: nowrap;
+}
+.brand-mark {
+  width: 39px;
+  height: 39px;
+  border-radius: 13px;
+  background: var(--green);
+  display: grid;
+  place-items: center;
+}
+.brand-mark svg {
+  width: 28px;
+  fill: none;
+  stroke: #eff8df;
+  stroke-width: 2.5;
+}
+.brand-mark circle:last-child {
+  fill: var(--lime);
+  stroke: var(--lime);
+}
+.button {
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 18px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  transition:
+    transform 0.16s,
+    background 0.16s;
+}
+.button:hover {
+  transform: translateY(-1px);
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+.button.primary {
+  background: var(--lime);
+  color: var(--ink);
+}
+.button.primary:hover {
+  background: #cae962;
+}
+.button.outline {
+  background: white;
+  border: 1px solid var(--line);
+  color: var(--green);
+}
+.button.quiet {
+  background: transparent;
+  color: var(--green);
+}
+.button.full {
+  width: 100%;
+}

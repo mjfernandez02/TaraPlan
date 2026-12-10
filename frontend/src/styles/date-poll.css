@@ -1,0 +1,37 @@
+/* Date-poll recovery and status states. */
+.poll-status {
+  display: grid;
+  gap: 5px;
+  text-align: right;
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+}
+.poll-status span {
+  font-size: 9px;
+  font-weight: 500;
+  color: #a7654e;
+}
+.date-recovery {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 13px 0 0;
+}
+.add-date-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  flex: 1;
+}
+.add-date-fields input {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px;
+  width: 100%;
+}
+@media (max-width: 800px) {
+  .add-date-fields {
+    grid-template-columns: 1fr;
+  }
+}

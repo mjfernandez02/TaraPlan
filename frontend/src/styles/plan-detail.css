@@ -1,0 +1,162 @@
+/* Plan overview and date availability. */
+.plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 31px;
+}
+.plan-head h1 {
+  font-size: 48px;
+  margin: 11px 0 7px;
+}
+.plan-head p {
+  font-size: 13px;
+  color: #647670;
+  margin: 0 0 10px;
+}
+.muted {
+  color: var(--muted);
+  font-size: 10px;
+}
+.section-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 26px;
+  margin: 17px 0;
+}
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.section-heading h2,
+.fixed-date-card h2 {
+  font: 400 25px var(--serif);
+  margin: 8px 0;
+  color: var(--ink);
+}
+.section-copy,
+.fixed-date-card p {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 7px 0 19px;
+}
+.deadline-pill {
+  font-size: 10px;
+  background: var(--peach);
+  color: #a85f47;
+  border-radius: 30px;
+  padding: 9px 13px;
+}
+.date-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.date-option {
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+  border-radius: 9px;
+  padding: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 11px;
+  text-align: left;
+}
+.date-option > span:first-child {
+  font-weight: 700;
+}
+.date-option strong {
+  margin-left: auto;
+  color: var(--green);
+  font-size: 10px;
+}
+.date-option.picked {
+  background: #eff6e8;
+  border-color: #a5c997;
+}
+.pick-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e4eee4;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  font-weight: 700;
+}
+.date-option.picked .pick-mark {
+  background: var(--green);
+  color: white;
+}
+.add-dates {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 14px;
+}
+.add-dates label {
+  display: grid;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.add-dates small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.add-dates .date-inputs {
+  margin-top: 7px;
+}
+.add-dates input {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px;
+  max-width: 170px;
+}
+.soft-warning {
+  color: #a85f47;
+  background: var(--peach);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.fixed-date-card {
+  background: #eaf1e9;
+}
+.fixed-date-card h2 {
+  font-size: 34px;
+}
+.next-steps {
+  margin-top: 19px;
+  padding: 18px 4px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+.step-number {
+  font: 400 21px var(--serif);
+  color: #9cb77a;
+}
+.next-steps p {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 5px 0 0;
+}
+.coming-soon {
+  margin-left: auto;
+  color: #8b9a92;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}

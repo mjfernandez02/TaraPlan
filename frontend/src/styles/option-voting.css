@@ -1,0 +1,291 @@
+/* Plan idea cards and voting dialogs. */
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.option-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  min-height: 235px;
+}
+.option-card.option-top {
+  background: #f8faf5;
+}
+.option-card.option-picked {
+  border-color: #9fbe8b;
+  background: #eff5e8;
+}
+.option-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.option-card-head .eyebrow {
+  font-size: 9px;
+}
+.details-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+}
+.details-button > span:first-child {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--green);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 11px var(--serif);
+}
+.option-card h3 {
+  font: 400 25px var(--serif);
+  margin: 18px 0 7px;
+  color: var(--ink);
+}
+.option-summary {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.option-meta {
+  display: grid;
+  gap: 7px;
+  margin: 7px 0 16px;
+  color: var(--green);
+  font-size: 10px;
+}
+.option-meta strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+.option-meta small {
+  font:
+    400 10px DM Sans,
+    sans-serif;
+  color: var(--muted);
+}
+.option-card-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.vote-total {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.vote-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e7efe7;
+  color: var(--green);
+}
+.option-card-footer .button {
+  padding: 9px 11px;
+  font-size: 10px;
+}
+.vote-selected {
+  background: var(--green);
+  color: white;
+}
+.option-empty {
+  min-height: 150px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  border: 1px dashed #cddbc8;
+  border-radius: 10px;
+  background: #fbfcf8;
+  padding: 20px;
+}
+.option-empty > span {
+  color: #aac482;
+  font-size: 23px;
+}
+.option-empty strong {
+  font: 400 18px var(--serif);
+  margin-top: 5px;
+}
+.option-empty p,
+.option-closed-note {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.add-option {
+  width: 100%;
+  margin-top: 15px;
+  background: #f1f5e9;
+  color: var(--green);
+  border: 1px solid #e1e9d6;
+}
+.option-closed-note {
+  background: var(--peach);
+  padding: 11px;
+  border-radius: 8px;
+}
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: #203b3673;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  backdrop-filter: blur(3px);
+}
+.option-dialog {
+  position: relative;
+  width: min(470px, 100%);
+  max-height: min(88vh, 800px);
+  overflow: auto;
+  background: #fff;
+  border-radius: 15px;
+  padding: 30px;
+  box-shadow: 0 25px 90px #172b2735;
+}
+.dialog-close {
+  position: absolute;
+  right: 17px;
+  top: 14px;
+  border: 0;
+  background: transparent;
+  color: #87948e;
+  font-size: 25px;
+}
+.option-dialog > .eyebrow {
+  font-size: 9px;
+}
+.option-dialog h2 {
+  font: 400 29px var(--serif);
+  margin: 10px 24px 7px 0;
+  color: var(--ink);
+}
+.dialog-description,
+.dialog-intro {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+.detail-rows {
+  border-top: 1px solid var(--line);
+}
+.detail-rows > div {
+  display: grid;
+  gap: 5px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.detail-rows span {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--green);
+}
+.detail-rows strong {
+  font-size: 12px;
+  color: var(--ink);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 20px;
+}
+.remove-option {
+  background: var(--peach);
+  color: #a75d46;
+}
+.option-form label {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.option-form label > span {
+  float: right;
+  color: #98a39c;
+  font-weight: 400;
+}
+.option-form input,
+.option-form textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+  border-radius: 8px;
+  padding: 11px;
+  color: var(--ink);
+  font-size: 11px;
+  resize: vertical;
+}
+.option-form input {
+  height: 42px;
+}
+.poll-closed {
+  color: #a75d46 !important;
+}
+@media (max-width: 540px) {
+  .option-grid {
+    grid-template-columns: 1fr;
+  }
+  .option-card {
+    min-height: 205px;
+  }
+  .option-card-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .option-card-footer .button {
+    width: 100%;
+  }
+  .option-dialog {
+    padding: 23px;
+  }
+}
+.invite-date-list .invite-option {
+  align-items: center;
+  gap: 12px;
+}
+.invite-option > span {
+  display: grid;
+  gap: 4px;
+}
+.invite-option strong {
+  font-size: 11px;
+  color: var(--ink);
+}
+.invite-option small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.invite-option > b {
+  margin-left: auto;
+  color: var(--green);
+  font-size: 9px;
+  white-space: nowrap;
+}

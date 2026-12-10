@@ -1,0 +1,219 @@
+/* Public landing page layout and artwork. */
+.landing {
+  min-height: 100vh;
+  background: var(--cream);
+  color: var(--ink);
+  overflow: hidden;
+}
+.site-header,
+.workspace-header {
+  height: 84px;
+  padding: 0 clamp(24px, 7vw, 108px);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.site-header {
+  justify-content: space-between;
+}
+.site-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hero {
+  width: min(1200px, 86vw);
+  min-height: 640px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 4vw;
+  padding: 45px 0 66px;
+}
+.hero-copy {
+  max-width: 535px;
+  position: relative;
+  z-index: 1;
+}
+.hero-copy h1,
+.page-title h1,
+.form-intro h1,
+.plan-head h1,
+.invite-card h1 {
+  font: 400 clamp(48px, 6vw, 78px)/1.04 var(--serif);
+  letter-spacing: -1.2px;
+  margin: 20px 0;
+  color: var(--ink);
+}
+.hero-copy h1 em {
+  font-style: normal;
+  color: var(--green);
+}
+.hero-copy > p {
+  font-size: 16px;
+  line-height: 1.75;
+  color: #697a74;
+  max-width: 435px;
+  margin: 0;
+}
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 28px;
+}
+.hero-note {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 46px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.hero-note strong {
+  color: var(--ink);
+}
+.note-icon {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e6eee5;
+  color: var(--green);
+  font-size: 17px;
+}
+.hero-art {
+  min-height: 480px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+}
+.art-sun {
+  position: absolute;
+  width: min(33vw, 360px);
+  height: min(33vw, 360px);
+  border-radius: 50%;
+  background: #f6c46b;
+  top: 7%;
+  left: 20%;
+  z-index: -2;
+}
+.art-wave {
+  position: absolute;
+  inset: 27% -18% 0 -5%;
+  background: #dcebed;
+  border-radius: 46% 48% 0 0/34% 43% 0 0;
+  transform: rotate(-5deg);
+  z-index: -1;
+}
+.art-wave:after {
+  content: "";
+  position: absolute;
+  inset: 17% -7% -5% 10%;
+  background: var(--green);
+  border-radius: 54% 41% 0 0/30% 45% 0 0;
+  transform: rotate(5deg);
+}
+.floating-note {
+  position: absolute;
+  background: white;
+  border: 1px solid #e4e9e2;
+  border-radius: 16px;
+  box-shadow: 0 16px 50px #203b3616;
+  padding: 23px;
+}
+.note-top {
+  width: 270px;
+  left: 4%;
+  top: 23%;
+  transform: rotate(-4deg);
+}
+.note-tag {
+  display: inline-block;
+  background: #e5f0e6;
+  color: var(--green);
+  border-radius: 30px;
+  padding: 7px 11px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.note-top strong {
+  display: block;
+  font: 400 26px/1.2 var(--serif);
+  margin: 15px 0 22px;
+}
+.note-foot {
+  font-size: 10px;
+  color: var(--muted);
+}
+.note-bottom {
+  right: -2%;
+  bottom: 12%;
+  width: 300px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px;
+}
+.note-bottom > span:nth-child(2) {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+}
+.note-bottom small {
+  color: var(--muted);
+  font-size: 9px;
+}
+.avatar-dot,
+.tiny-check {
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e4eee5;
+  color: var(--green);
+  font-weight: 700;
+}
+.tiny-check {
+  width: 23px;
+  height: 23px;
+  background: var(--lime);
+}
+.art-sticker {
+  position: absolute;
+  right: 7%;
+  top: 9%;
+  background: var(--lime);
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font: italic 12px var(--serif);
+  transform: rotate(9deg);
+}
+.landing-bottom {
+  height: 58px;
+  background: var(--ink);
+  color: #e8f1dc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.landing-bottom .line {
+  width: 35px;
+  height: 1px;
+  background: #648077;
+}

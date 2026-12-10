@@ -1,0 +1,161 @@
+/* Sign-in and invitation screens. */
+.invite-screen,
+.auth-screen {
+  padding: 28px max(24px, calc((100vw - 600px) / 2));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.invite-screen > .brand,
+.auth-screen > .brand {
+  align-self: flex-start;
+}
+.invite-card {
+  margin: 10vh auto 50px;
+  width: min(560px, 100%);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  padding: clamp(25px, 5vw, 45px);
+}
+.invite-card h1 {
+  font-size: 48px;
+  margin: 13px 0 7px;
+}
+.invite-by {
+  font-size: 12px;
+  color: var(--muted);
+}
+.invite-by strong {
+  color: var(--green);
+}
+.invite-note {
+  background: var(--cream);
+  border-radius: 9px;
+  padding: 15px;
+  color: #65746e;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 22px 0;
+}
+.invite-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--line);
+  padding: 17px 0;
+  gap: 18px;
+}
+.invite-facts div {
+  display: grid;
+  gap: 6px;
+}
+.invite-facts span {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--green);
+  font-weight: 700;
+}
+.invite-facts strong {
+  font-size: 12px;
+}
+.invite-date-list {
+  margin: 22px 0;
+}
+.invite-date-list > .eyebrow {
+  display: block;
+  margin-bottom: 8px;
+}
+.invite-date-list > div {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+}
+.invite-date-list > div span {
+  color: var(--green);
+  font-size: 10px;
+}
+.invite-actions {
+  display: grid;
+  gap: 3px;
+  margin-top: 22px;
+}
+.invite-help {
+  text-align: center;
+  color: #96a29c;
+  font-size: 9px;
+  margin: 13px 0 0;
+}
+.accepted {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #eff6e8;
+  border-radius: 9px;
+  padding: 13px;
+  margin-top: 20px;
+}
+.accepted > span {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: var(--green);
+  color: #fff;
+  border-radius: 50%;
+}
+.accepted div {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+}
+.accepted small {
+  font-size: 9px;
+  color: var(--muted);
+}
+.auth-screen {
+  justify-content: center;
+  position: relative;
+}
+.auth-screen > .brand {
+  position: absolute;
+  top: 28px;
+  left: max(24px, calc((100vw - 600px) / 2));
+}
+.auth-card {
+  width: min(430px, 100%);
+  padding: 34px;
+}
+.auth-card h1 {
+  font: 400 34px var(--serif);
+  margin: 12px 0 6px;
+}
+.auth-card > p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 25px;
+}
+.auth-card small {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  color: #98a49d;
+  margin-top: 15px;
+}
+.toast {
+  position: fixed;
+  z-index: 9;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 13px 18px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 9px 30px #203b362b;
+  font-size: 11px;
+  max-width: min(520px, calc(100vw - 32px));
+  text-align: center;
+}

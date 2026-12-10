@@ -1,0 +1,151 @@
+/* Signed-in workspace shell and plan list. */
+.workspace,
+.invite-screen,
+.auth-screen {
+  min-height: 100vh;
+  background: var(--cream);
+  color: var(--ink);
+}
+.workspace-header {
+  justify-content: space-between;
+  padding: 0 clamp(22px, 6vw, 88px);
+}
+.workspace-header nav {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  margin-right: auto;
+  gap: 40px;
+}
+.workspace-header nav button {
+  height: 100%;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 4px 8px 0;
+  color: #7d8983;
+}
+.workspace-header nav button.nav-active {
+  border-color: var(--green);
+  color: var(--ink);
+  font-weight: 700;
+}
+.user-menu {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.user-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+.avatar {
+  border: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #e5eee5;
+  color: var(--green);
+  font-weight: 700;
+}
+.workspace-content {
+  width: min(1050px, 86vw);
+  margin: 0 auto;
+  padding: 70px 0 100px;
+}
+.page-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 35px;
+}
+.page-title h1 {
+  font-size: 49px;
+  max-width: 690px;
+  margin: 12px 0 7px;
+}
+.page-title p,
+.form-intro > p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.plan-card {
+  text-align: left;
+  position: relative;
+  min-height: 210px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 23px;
+  overflow: hidden;
+  color: var(--ink);
+  transition:
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+.plan-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 15px 35px #203b3612;
+}
+.plan-card h2 {
+  font: 400 26px/1.15 var(--serif);
+  margin: 13px 0 8px;
+  max-width: 80%;
+}
+.plan-card p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 33px;
+}
+.plan-spark {
+  position: absolute;
+  right: 21px;
+  top: 18px;
+  color: #d0e582;
+  font-size: 28px;
+}
+.plan-card-bottom {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  display: flex;
+  justify-content: space-between;
+  color: #73817b;
+  font-size: 10px;
+}
+.plan-card-bottom b {
+  color: var(--green);
+  font-size: 15px;
+  padding-left: 7px;
+}
+.empty-panel {
+  min-height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px;
+}
+.empty-doodle {
+  font-size: 41px;
+  color: #b7cd83;
+}
+.empty-panel h2 {
+  font: 400 28px var(--serif);
+  margin: 12px 0 5px;
+}
+.empty-panel p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 19px;
+}

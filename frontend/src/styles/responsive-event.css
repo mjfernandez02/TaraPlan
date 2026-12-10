@@ -1,0 +1,138 @@
+/* Responsive event and budget layouts. */
+@media (max-width: 800px) {
+  .event-page {
+    width: 88vw;
+  }
+  .event-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .event-hero > .button {
+    align-self: flex-start;
+  }
+  .event-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .cost-table {
+    overflow-x: auto;
+  }
+  .cost-table-head,
+  .cost-row {
+    min-width: 770px;
+  }
+  .contribution-list {
+    overflow-x: auto;
+  }
+  .contribution-heading,
+  .contribution-row {
+    min-width: 700px;
+  }
+  .event-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 11px;
+  }
+  .event-row .row-actions {
+    grid-column: 1/-1;
+  }
+  .event-row .status-pill {
+    justify-self: end;
+  }
+}
+@media (max-width: 540px) {
+  .finalize-fields {
+    grid-template-columns: 1fr;
+  }
+  .finalize-bottom,
+  .finalized-banner {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .event-page {
+    width: auto;
+    padding: 27px 17px 65px;
+  }
+  .event-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .event-toolbar .eyebrow {
+    text-align: left;
+  }
+  .event-hero {
+    padding: 23px;
+  }
+  .event-hero h1 {
+    font-size: 36px;
+  }
+  .event-section-heading h2 {
+    font-size: 24px;
+  }
+  .event-row {
+    padding: 15px 13px;
+  }
+  .status-pill {
+    min-width: 75px;
+  }
+  .budget-panel {
+    padding: 17px 13px;
+  }
+  .budget-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .progress-copy {
+    justify-items: start;
+  }
+  .budget-summary h2 {
+    font-size: 27px;
+  }
+  .time-dialog .time-input-row {
+    flex-wrap: wrap;
+  }
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.workspace-content-empty {
+  display: none;
+}
+.event-owner-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 150px;
+}
+.event-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #56736b;
+  border-radius: 8px;
+  background: transparent;
+  color: #f3c4b1;
+  font:
+    600 10px "DM Sans",
+    sans-serif;
+}
+.event-delete-button:hover {
+  background: #34564f;
+}
+.event-delete-button svg {
+  width: 14px;
+  height: 14px;
+}
+.event-hero .event-delete-button:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .event-owner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}

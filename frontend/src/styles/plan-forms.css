@@ -1,0 +1,156 @@
+/* Plan creation forms and inputs. */
+.back {
+  border: 0;
+  background: none;
+  color: var(--green);
+  padding: 0;
+  margin: 0 0 35px;
+  font-size: 12px;
+}
+.form-layout {
+  display: grid;
+  grid-template-columns: 0.78fr 1.1fr;
+  gap: 8vw;
+  align-items: start;
+}
+.form-intro {
+  position: sticky;
+  top: 30px;
+}
+.form-intro h1 {
+  font-size: 51px;
+  margin: 17px 0 13px;
+}
+.form-aside {
+  display: flex;
+  gap: 13px;
+  margin-top: 42px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.form-aside > span {
+  font: 400 23px var(--serif);
+  color: #a5bd79;
+}
+.form-aside p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.form-aside strong {
+  color: var(--ink);
+}
+.plan-form,
+.auth-card {
+  padding: 29px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.plan-form label,
+.auth-card label {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.plan-form input:not([type="radio"]),
+.plan-form textarea,
+.auth-card input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #fbfaf6;
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--ink);
+  font-size: 12px;
+  resize: vertical;
+}
+.plan-form input:not([type="radio"]),
+.auth-card input {
+  height: 45px;
+}
+.plan-form textarea {
+  line-height: 1.5;
+}
+.plan-form input::placeholder,
+.plan-form textarea::placeholder,
+.auth-card input::placeholder {
+  color: #a1aaa5;
+  font-weight: 400;
+}
+.optional {
+  float: right;
+  font-size: 9px;
+  font-weight: 500;
+  color: #9aa59f;
+}
+.plan-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 27px 0 20px;
+}
+.plan-form legend {
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.choice {
+  display: flex !important;
+  align-items: center;
+  gap: 12px !important;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin-bottom: 9px !important;
+  cursor: pointer;
+}
+.choice:has(input:checked) {
+  border-color: #a9c8a9;
+  background: #f1f7ed;
+}
+.choice input {
+  accent-color: var(--green);
+}
+.choice span {
+  display: grid;
+  gap: 4px;
+}
+.choice strong {
+  font-size: 11px;
+}
+.choice small,
+.field-help {
+  font-size: 9px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.date-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.date-inputs input {
+  min-width: 0 !important;
+  padding: 8px !important;
+  font-size: 10px !important;
+}
+.field-help {
+  margin-top: 0;
+}
+.date-mode-fields {
+  display: grid;
+}
+.hidden {
+  display: none;
+}
+.form-privacy {
+  text-align: center;
+  color: #98a49d;
+  font-size: 9px;
+  margin: 14px 0 0;
+}
