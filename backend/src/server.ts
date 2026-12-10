@@ -291,6 +291,18 @@ app.post('/plans/:planId/finalize', async (request, reply) => {
   return { plan: publicPlan(plan, user.id, true) }
 })
 
+app.post('/plans/:planId/delete', async (request, reply) => {
+  const { planId } = request.params as { planId: string }
+  const body = bodyOf<{ userId?: unknown }>(request)
+  const user = getUser(body.userId)
+  const plan = plans.get(planId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before deleting this event.' })
+  if (!plan) return reply.code(404).send({ error: 'This event has already been deleted.' })
+  if (plan.ownerId !== user.id) return reply.code(403).send({ error: 'Only the event owner can delete this event.' })
+  plans.delete(planId)
+  return { deleted: true }
+})
+
 app.post('/plans/:planId/event/edit', async (request, reply) => {
   const { planId } = request.params as { planId: string }
   const body = bodyOf<{ userId?: unknown; eventTime?: unknown; eventLocation?: unknown }>(request)
