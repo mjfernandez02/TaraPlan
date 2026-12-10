@@ -162,10 +162,25 @@
 .time-input-row > label select {
   min-width: 78px;
 }
+.time-separator {
+  align-self: flex-start;
+  display: flex;
+  height: 75px;
+  align-items: center;
+  line-height: 1;
+  margin-top: 15px;
+}
+.period-field {
+  display: grid;
+  height: 76px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
 .period-switch {
   height: 40px;
   display: flex;
-  padding: 3px;
+  transform: translateY(-4px);
   background: #edf2e9;
   border-radius: 8px;
 }
@@ -184,7 +199,6 @@
 }
 .time-picker {
   display: grid;
-  gap: 9px;
   margin: 16px 0;
 }
 .time-picker > span {

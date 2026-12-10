@@ -40,7 +40,11 @@ export default function PlansPage({
             >
               <span className="plan-spark">✳</span>
               <span className="eyebrow">
-                {plan.dateMode === "fixed" ? "DATE SET" : "FINDING A DATE"}
+                {plan.finalizedAt
+                  ? "EVENT FINALIZED"
+                  : plan.dateMode === "fixed"
+                    ? "DATE SET"
+                    : "FINDING A DATE"}
               </span>
               <h2>{plan.title}</h2>
               <p>
@@ -48,9 +52,13 @@ export default function PlansPage({
               </p>
               <div className="plan-card-bottom">
                 <span>
-                  {plan.dateMode === "fixed"
-                    ? formatDate(plan.fixedDate!)
-                    : `${plan.dates.length} date options`}
+                  {plan.finalizedAt
+                    ? plan.finalDate
+                      ? formatDate(plan.finalDate)
+                      : "Date confirmed"
+                    : plan.dateMode === "fixed"
+                      ? formatDate(plan.fixedDate!)
+                      : `${plan.dates.length} date options`}
                 </span>
                 <span>
                   {plan.joinedCount}{" "}

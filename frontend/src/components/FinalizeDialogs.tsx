@@ -78,7 +78,7 @@ export default function FinalizeDialogs({
                   ))}
                 </select>
               </label>
-              <span>:</span>
+              <span className="time-separator" aria-hidden="true">:</span>
               <label>
                 Minute
                 <select
@@ -90,19 +90,22 @@ export default function FinalizeDialogs({
                   ))}
                 </select>
               </label>
-              <div className="period-switch" role="group" aria-label="AM or PM">
-                <button
-                  className={period === "AM" ? "active" : ""}
-                  onClick={() => setPeriod("AM")}
-                >
-                  AM
-                </button>
-                <button
-                  className={period === "PM" ? "active" : ""}
-                  onClick={() => setPeriod("PM")}
-                >
-                  PM
-                </button>
+              <div className="period-field">
+                <span>Period</span>
+                <div className="period-switch" role="group" aria-label="AM or PM">
+                  <button
+                    className={period === "AM" ? "active" : ""}
+                    onClick={() => setPeriod("AM")}
+                  >
+                    AM
+                  </button>
+                  <button
+                    className={period === "PM" ? "active" : ""}
+                    onClick={() => setPeriod("PM")}
+                  >
+                    PM
+                  </button>
+                </div>
               </div>
             </div>
             <div className="dialog-actions">

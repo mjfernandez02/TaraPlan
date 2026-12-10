@@ -96,9 +96,6 @@
   }
 }
 
-.workspace-content-empty {
-  display: none;
-}
 .event-owner-actions {
   display: grid;
   gap: 8px;

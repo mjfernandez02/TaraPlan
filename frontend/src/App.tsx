@@ -179,9 +179,23 @@ export default function App() {
           )}
         </div>
       </header>
-      <div
-        className={`workspace-content ${app.screen === "event" ? "workspace-content-empty" : ""}`}
-      >
+      {app.screen === "event" && app.activePlan && app.user ? (
+        <EventDetails
+          plan={app.activePlan}
+          user={app.user}
+          onPlanChange={updatePlan}
+          onBack={() => app.navigate("/plans", "plans")}
+          onDelete={() => {
+            app.setPlans((items) =>
+              items.filter((item) => item.id !== app.activePlan?.id),
+            );
+            app.setActivePlan(null);
+            app.navigate("/plans", "plans");
+          }}
+          notify={app.setNotice}
+        />
+      ) : (
+      <div className="workspace-content">
         {app.screen === "plans" && (
           <PlansPage
             heading={heading}
@@ -225,23 +239,8 @@ export default function App() {
             notify={app.setNotice}
           />
         )}
-        {app.screen === "event" && app.activePlan && app.user && (
-          <EventDetails
-            plan={app.activePlan}
-            user={app.user}
-            onPlanChange={updatePlan}
-            onBack={() => app.navigate("/plans", "plans")}
-            onDelete={() => {
-              app.setPlans((items) =>
-                items.filter((item) => item.id !== app.activePlan?.id),
-              );
-              app.setActivePlan(null);
-              app.navigate("/plans", "plans");
-            }}
-            notify={app.setNotice}
-          />
-        )}
       </div>
+      )}
       {app.notice && (
         <div className="toast" role="status">
           {app.notice}
