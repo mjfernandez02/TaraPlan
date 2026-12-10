@@ -151,11 +151,12 @@ app.post('/dev/account/delete', async (request, reply) => {
     plan.optionVotes.delete(user.id)
     plan.contributions.delete(user.id)
     if (plan.ownerId === user.id) {
-      if (!plan.memberIds.length) { plans.delete(planId); continue }
-      plan.ownerId = plan.memberIds[0]
+      const replacementOwnerId = plan.memberIds[0]
+      if (!replacementOwnerId) { plans.delete(planId); continue }
+      plan.ownerId = replacementOwnerId
     }
-    for (const need of plan.needs) if (need.responsibleId === user.id) need.responsibleId = undefined
-    for (const cost of plan.costs) if (cost.responsibleId === user.id) cost.responsibleId = undefined
+    for (const need of plan.needs) if (need.responsibleId === user.id) delete need.responsibleId
+    for (const cost of plan.costs) if (cost.responsibleId === user.id) delete cost.responsibleId
   }
 
   const deletedGroupIds = new Set<string>()
@@ -163,12 +164,14 @@ app.post('/dev/account/delete', async (request, reply) => {
     if (!group.memberIds.includes(user.id)) continue
     group.memberIds = group.memberIds.filter((memberId) => memberId !== user.id)
     if (group.ownerId === user.id) {
-      if (group.memberIds.length) group.ownerId = group.memberIds[0]
+      const replacementOwnerId = group.memberIds[0]
+      if (replacementOwnerId) group.ownerId = replacementOwnerId
       else { groups.delete(groupId); deletedGroupIds.add(groupId) }
     }
   }
   for (let index = expenses.length - 1; index >= 0; index--) {
     const expense = expenses[index]
+    if (!expense) continue
     if (deletedGroupIds.has(expense.groupId) || expense.paidBy === user.id) expenses.splice(index, 1)
     else expense.shares = expense.shares.filter((share) => share.userId !== user.id)
   }
@@ -284,9 +287,13 @@ app.post('/plans/:planId/finalize', async (request, reply) => {
   if (eventLocation.length > 160) return reply.code(400).send({ error: 'Keep the event location under 160 characters.' })
   const option = plan.options.find((item) => item.id === optionId)
   plan.finalDate = body.date
-  plan.finalOptionId = optionId || undefined
-  plan.eventTime = eventTime || undefined
-  plan.eventLocation = eventLocation || option?.location || undefined
+  if (optionId) plan.finalOptionId = optionId
+  else delete plan.finalOptionId
+  if (eventTime) plan.eventTime = eventTime
+  else delete plan.eventTime
+  const finalLocation = eventLocation || option?.location
+  if (finalLocation) plan.eventLocation = finalLocation
+  else delete plan.eventLocation
   plan.finalizedAt = new Date().toISOString()
   return { plan: publicPlan(plan, user.id, true) }
 })
@@ -316,8 +323,10 @@ app.post('/plans/:planId/event/edit', async (request, reply) => {
   const eventLocation = typeof body.eventLocation === 'string' ? body.eventLocation.trim() : ''
   if (eventTime && !/^(0?[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/i.test(eventTime)) return reply.code(400).send({ error: 'Choose a valid time with AM or PM.' })
   if (eventLocation.length > 160) return reply.code(400).send({ error: 'Keep the event location under 160 characters.' })
-  plan.eventTime = eventTime || undefined
-  plan.eventLocation = eventLocation || undefined
+  if (eventTime) plan.eventTime = eventTime
+  else delete plan.eventTime
+  if (eventLocation) plan.eventLocation = eventLocation
+  else delete plan.eventLocation
   return { plan: publicPlan(plan, user.id, true) }
 })
 
@@ -353,7 +362,7 @@ app.post('/plans/:planId/needs/:needId/edit', async (request, reply) => {
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   const details = typeof body.details === 'string' ? body.details.trim() : ''
   if (title.length < 2 || title.length > 100 || details.length > 300) return reply.code(400).send({ error: 'Enter a checklist title and keep details under 300 characters.' })
-  if (body.responsibleId === '') item.responsibleId = undefined
+  if (body.responsibleId === '') delete item.responsibleId
   else if (typeof body.responsibleId === 'string' && plan.memberIds.includes(body.responsibleId)) item.responsibleId = body.responsibleId
   if (body.status === 'needed' || body.status === 'offered' || body.status === 'covered') item.status = body.status
   item.title = title; item.details = details
@@ -406,7 +415,7 @@ app.post('/plans/:planId/costs/:costId/edit', async (request, reply) => {
   const title = typeof body.title === 'string' ? body.title.trim() : ''
   const amount = body.amount
   if (title.length < 2 || title.length > 100 || typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > 100000000) return reply.code(400).send({ error: 'Enter a cost name and a valid PHP amount.' })
-  if (body.responsibleId === '') item.responsibleId = undefined
+  if (body.responsibleId === '') delete item.responsibleId
   else if (typeof body.responsibleId === 'string' && plan.memberIds.includes(body.responsibleId)) item.responsibleId = body.responsibleId
   if (body.status === 'planned' || body.status === 'paid') item.status = body.status
   item.title = title; item.amount = amount
@@ -449,7 +458,7 @@ app.post('/plans/:planId/contribution', async (request, reply) => {
     proofDataUrl = body.proofDataUrl
     proofImageName = typeof body.proofImageName === 'string' ? body.proofImageName.replace(/[\\/<>:"|?*]/g, '').slice(0, 120) : 'Payment proof'
   }
-  plan.contributions.set(user.id, { status: body.status, proofDataUrl, proofImageName, updatedAt: new Date().toISOString() })
+  plan.contributions.set(user.id, { status: body.status, ...(proofDataUrl ? { proofDataUrl } : {}), ...(proofImageName ? { proofImageName } : {}), updatedAt: new Date().toISOString() })
   return { plan: publicPlan(plan, user.id, true) }
 })
 
