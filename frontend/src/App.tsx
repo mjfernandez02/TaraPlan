@@ -32,11 +32,7 @@ function App() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
 
-  const loadPlans = useCallback(async (current: User) => {
-    const result = await request<{ plans: Plan[] }>(`/plans?userId=${encodeURIComponent(current.id)}`)
-    setPlans(result.plans)
-    return result.plans
-  }, [])
+
   const loadInvite = useCallback(async (token: string, userId?: string) => {
     setInviteToken(token)
     setLoading(true)
@@ -67,7 +63,22 @@ function App() {
     return () => window.removeEventListener('popstate', syncRoute)
   }, [loadInvite, user])
 
-  useEffect(() => { if (!user) return; void loadPlans(user).catch((error) => setNotice(error instanceof Error ? error.message : 'Could not load your plans.')) }, [user, loadPlans])
+  useEffect(() => {
+    if (!user) return
+    const controller = new AbortController()
+    void request<{ plans: Plan[] }>(
+      `/plans?userId=${encodeURIComponent(user.id)}`,
+      { signal: controller.signal },
+    )
+      .then(({ plans: nextPlans }) => {
+        if (!controller.signal.aborted) setPlans(nextPlans)
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        setNotice(error instanceof Error ? error.message : 'Could not load your plans.')
+      })
+    return () => controller.abort()
+  }, [user])
   useEffect(() => { if (!notice) return; const id = window.setTimeout(() => setNotice(''), 4500); return () => window.clearTimeout(id) }, [notice])
 
   function navigate(path: string, next: Screen) { window.history.pushState({}, '', path); setScreen(next); window.scrollTo(0, 0) }
