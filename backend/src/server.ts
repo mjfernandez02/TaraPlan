@@ -5,6 +5,7 @@ type User = { id: string; displayName: string; email: string }
 type Group = { id: string; name: string; currency: string; inviteCode: string; ownerId: string; memberIds: string[]; createdAt: string }
 type Expense = { id: string; groupId: string; note: string; amountCentavos: number; paidBy: string; createdAt: string; shares: { userId: string; amountCentavos: number }[] }
 type PlanResponse = 'joined' | 'declined'
+type PlanOption = { id: string; title: string; description: string; location: string; estimatedCostPerPerson?: number; createdById: string; createdAt: string }
 type Plan = {
   id: string
   title: string
@@ -19,6 +20,8 @@ type Plan = {
   memberIds: string[]
   responses: Map<string, PlanResponse>
   availability: Map<string, Set<string>>
+  options: PlanOption[]
+  optionVotes: Map<string, string>
 }
 
 const app = Fastify({ logger: true, bodyLimit: 64 * 1024 })
@@ -48,6 +51,8 @@ function publicPlan(plan: Plan, viewerId?: string, includeInviteToken = false) {
     ownerName: users.get(plan.ownerId)?.displayName ?? 'Plan organizer',
     joinedCount: plan.memberIds.length,
     availabilityReplyCount: plan.availability.size,
+    optionVoteReplyCount: plan.optionVotes.size,
+    options: plan.options.map((option) => ({ ...option, createdByName: users.get(option.createdById)?.displayName ?? 'Group member', voteCount: [...plan.optionVotes.values()].filter((optionId) => optionId === option.id).length, myVote: viewerId ? plan.optionVotes.get(viewerId) === option.id : false })),
     inviteToken: includeInviteToken ? plan.inviteToken : undefined,
     viewerResponse: viewerId ? plan.responses.get(viewerId) ?? (plan.memberIds.includes(viewerId) ? 'joined' : 'pending') : undefined,
     availabilityCounts: plan.dates.map((date) => ({ date, count: [...plan.availability.values()].filter((dates) => dates.has(date)).length })),
@@ -126,6 +131,8 @@ app.post('/plans', async (request, reply) => {
     memberIds: [user.id],
     responses: new Map([[user.id, 'joined']]),
     availability: new Map(),
+    options: [],
+    optionVotes: new Map(),
   }
   plans.set(plan.id, plan)
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) })
@@ -174,7 +181,82 @@ app.post('/invites/:token/respond', async (request, reply) => {
   if (body.response === 'declined') {
     plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id)
     plan.availability.delete(user.id)
+    plan.optionVotes.delete(user.id)
   }
+  return { plan: publicPlan(plan, user.id, true) }
+})
+
+app.post('/plans/:planId/options', async (request, reply) => {
+  const { planId } = request.params as { planId: string }
+  const body = bodyOf<{ userId?: unknown; title?: unknown; description?: unknown; location?: unknown; estimatedCostPerPerson?: unknown }>(request)
+  const user = getUser(body.userId)
+  const plan = plans.get(planId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before adding a plan option.' })
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  if (!plan.memberIds.includes(user.id)) return reply.code(403).send({ error: 'Join the plan before adding an option.' })
+  if (plan.votingDeadline && plan.votingDeadline < new Date().toISOString().slice(0, 10)) return reply.code(409).send({ error: 'Option voting has closed. Ask the organizer to reopen the poll.' })
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+  const location = typeof body.location === 'string' ? body.location.trim() : ''
+  if (title.length < 2 || title.length > 80) return reply.code(400).send({ error: 'Option names must be between 2 and 80 characters.' })
+  if (description.length > 500 || location.length > 120) return reply.code(400).send({ error: 'Keep the option details shorter.' })
+  const cost = body.estimatedCostPerPerson
+  if (cost !== undefined && cost !== null && cost !== '' && (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0 || cost > 10000000)) return reply.code(400).send({ error: 'Enter a valid estimated cost per person.' })
+  const option: PlanOption = { id: randomUUID(), title, description, location, ...(typeof cost === 'number' ? { estimatedCostPerPerson: cost } : {}), createdById: user.id, createdAt: new Date().toISOString() }
+  plan.options.push(option)
+  return reply.code(201).send({ plan: publicPlan(plan, user.id, true) })
+})
+
+app.post('/plans/:planId/options/:optionId/vote', async (request, reply) => {
+  const { planId, optionId } = request.params as { planId: string; optionId: string }
+  const body = bodyOf<{ userId?: unknown; remove?: unknown }>(request)
+  const user = getUser(body.userId)
+  const plan = plans.get(planId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before voting.' })
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  if (!plan.memberIds.includes(user.id)) return reply.code(403).send({ error: 'Join the plan before voting.' })
+  if (!plan.options.some((option) => option.id === optionId)) return reply.code(404).send({ error: 'That option is no longer available.' })
+  if (plan.votingDeadline && plan.votingDeadline < new Date().toISOString().slice(0, 10)) return reply.code(409).send({ error: 'Voting has closed. Ask the organizer if the poll can be reopened.' })
+  if (body.remove === true && plan.optionVotes.get(user.id) === optionId) plan.optionVotes.delete(user.id)
+  else plan.optionVotes.set(user.id, optionId)
+  return { plan: publicPlan(plan, user.id, true) }
+})
+
+app.post('/plans/:planId/options/:optionId/edit', async (request, reply) => {
+  const { planId, optionId } = request.params as { planId: string; optionId: string }
+  const body = bodyOf<{ userId?: unknown; title?: unknown; description?: unknown; location?: unknown; estimatedCostPerPerson?: unknown }>(request)
+  const user = getUser(body.userId)
+  const plan = plans.get(planId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before editing this option.' })
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  const option = plan.options.find((item) => item.id === optionId)
+  if (!option) return reply.code(404).send({ error: 'That option is no longer available.' })
+  if (option.createdById !== user.id && plan.ownerId !== user.id) return reply.code(403).send({ error: 'Only the option creator or organizer can edit it.' })
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+  const location = typeof body.location === 'string' ? body.location.trim() : ''
+  const cost = body.estimatedCostPerPerson
+  if (title.length < 2 || title.length > 80) return reply.code(400).send({ error: 'Option names must be between 2 and 80 characters.' })
+  if (description.length > 500 || location.length > 120) return reply.code(400).send({ error: 'Keep the option details shorter.' })
+  if (cost !== undefined && cost !== null && cost !== '' && (typeof cost !== 'number' || !Number.isFinite(cost) || cost < 0 || cost > 10000000)) return reply.code(400).send({ error: 'Enter a valid estimated cost per person.' })
+  option.title = title; option.description = description; option.location = location
+  if (typeof cost === 'number') option.estimatedCostPerPerson = cost
+  else delete option.estimatedCostPerPerson
+  return { plan: publicPlan(plan, user.id, true) }
+})
+
+app.post('/plans/:planId/options/:optionId/delete', async (request, reply) => {
+  const { planId, optionId } = request.params as { planId: string; optionId: string }
+  const body = bodyOf<{ userId?: unknown }>(request)
+  const user = getUser(body.userId)
+  const plan = plans.get(planId)
+  if (!user) return reply.code(401).send({ error: 'Sign in before removing this option.' })
+  if (!plan) return reply.code(404).send({ error: 'Plan not found.' })
+  const option = plan.options.find((item) => item.id === optionId)
+  if (!option) return reply.code(404).send({ error: 'That option is no longer available.' })
+  if (option.createdById !== user.id && plan.ownerId !== user.id) return reply.code(403).send({ error: 'Only the option creator or organizer can remove it.' })
+  plan.options = plan.options.filter((item) => item.id !== optionId)
+  for (const [voterId, votedOptionId] of plan.optionVotes) if (votedOptionId === optionId) plan.optionVotes.delete(voterId)
   return { plan: publicPlan(plan, user.id, true) }
 })
 

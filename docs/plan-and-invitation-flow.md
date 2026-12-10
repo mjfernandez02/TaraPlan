@@ -1,6 +1,6 @@
 # Create a plan and respond to an invitation
 
-This document describes the first TaraPlan implementation slice. It covers the planning setup and invitation response; checklist and shared cost features are later steps.
+This document describes the first TaraPlan implementation slices: planning setup, invitations, availability, and idea voting. The finalized checklist and shared cost features are later steps.
 
 ## Create a plan
 
@@ -16,6 +16,13 @@ This document describes the first TaraPlan implementation slice. It covers the p
 3. When they join a date poll, they can select every date they are available. They can change those selections until the reply deadline, if one was set.
 4. The plan shows how many people have replied and how many people are free on each date.
 
+## Compare plan ideas
+
+1. Joined members can add an idea with a short description, location, and optional estimated cost per person.
+2. Members can cast one vote and change or clear it while voting is open.
+3. The option creator or organizer can edit or remove an idea. Removing an idea also removes votes for it.
+4. The group sees vote totals, reply progress, and each idea’s details before choosing what to do.
+
 ## Recovery behavior
 
 | Situation | Expected response |
@@ -25,6 +32,7 @@ This document describes the first TaraPlan implementation slice. It covers the p
 | A participant changes their mind | Reopen the same invite link and choose the other response. |
 | No date works for everyone | The organizer adds more date options. Participants can then update their availability. |
 | Some participants have not replied | Show the availability reply count beside the total number of joined people. The organizer can share the invite link again. |
+| Someone wants to change a choice | Let them replace or clear their vote while the reply deadline is still open. |
 | The reply deadline has passed | Block availability edits. When the organizer adds new dates, require a new reply deadline to reopen the poll. |
 | A request fails | Show the API’s actionable error in a temporary notice; keep the current page and entered form data in place. |
 
