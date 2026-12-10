@@ -1,0 +1,290 @@
+/** Plan creation, invitations, and finalization endpoints. */
+import { app } from "../app.js";
+import {
+  plans,
+  validDate,
+  publicPlan,
+  validDateList,
+  bodyOf,
+  getUser,
+} from "../domain.js";
+import type { Plan } from "../domain.js";
+import { randomBytes, randomUUID } from "node:crypto";
+
+app.post("/plans", async (request, reply) => {
+  const body = bodyOf<{
+    userId?: unknown;
+    title?: unknown;
+    note?: unknown;
+    dateMode?: unknown;
+    dates?: unknown;
+    fixedDate?: unknown;
+    votingDeadline?: unknown;
+  }>(request);
+  const user = getUser(body.userId);
+  if (!user)
+    return reply.code(401).send({ error: "Sign in before creating a plan." });
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  if (title.length < 3 || title.length > 100)
+    return reply
+      .code(400)
+      .send({ error: "Plan titles must be between 3 and 100 characters." });
+  if (note.length > 500)
+    return reply
+      .code(400)
+      .send({ error: "Keep the group note under 500 characters." });
+  if (body.dateMode !== "poll" && body.dateMode !== "fixed")
+    return reply
+      .code(400)
+      .send({ error: "Choose a date poll or a fixed date." });
+  if (body.dateMode === "poll" && !validDateList(body.dates))
+    return reply
+      .code(400)
+      .send({ error: "Add at least one valid date option." });
+  if (body.dateMode === "fixed" && !validDate(body.fixedDate))
+    return reply.code(400).send({ error: "Choose a valid event date." });
+  if (
+    body.votingDeadline !== undefined &&
+    body.votingDeadline !== "" &&
+    !validDate(body.votingDeadline)
+  )
+    return reply
+      .code(400)
+      .send({ error: "Choose a valid voting deadline or leave it empty." });
+  if (
+    validDate(body.votingDeadline) &&
+    body.votingDeadline < new Date().toISOString().slice(0, 10)
+  )
+    return reply
+      .code(400)
+      .send({ error: "The voting deadline must be today or later." });
+
+  const plan: Plan = {
+    id: randomUUID(),
+    title,
+    note,
+    dateMode: body.dateMode,
+    dates: body.dateMode === "poll" ? [...new Set(body.dates as string[])] : [],
+    ...(body.dateMode === "fixed"
+      ? { fixedDate: body.fixedDate as string }
+      : {}),
+    ...(validDate(body.votingDeadline)
+      ? { votingDeadline: body.votingDeadline }
+      : {}),
+    createdAt: new Date().toISOString(),
+    ownerId: user.id,
+    inviteToken: randomBytes(18).toString("base64url"),
+    memberIds: [user.id],
+    responses: new Map([[user.id, "joined"]]),
+    availability: new Map(),
+    options: [],
+    optionVotes: new Map(),
+    needs: [],
+    costs: [],
+    contributions: new Map(),
+  };
+  plans.set(plan.id, plan);
+  return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
+});
+
+app.get("/plans", async (request, reply) => {
+  const { userId } = request.query as { userId?: string };
+  if (!getUser(userId))
+    return reply.code(401).send({ error: "Sign in to view your plans." });
+  const list = [...plans.values()]
+    .filter((plan) => plan.memberIds.includes(userId!))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((plan) => publicPlan(plan, userId, true));
+  return { plans: list };
+});
+
+app.get("/plans/:planId", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const { userId } = request.query as { userId?: string };
+  const plan = plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (!getUser(userId))
+    return reply.code(401).send({ error: "Sign in to view this plan." });
+  if (!plan.memberIds.includes(userId!))
+    return reply
+      .code(403)
+      .send({ error: "Join this plan to see its details." });
+  return { plan: publicPlan(plan, userId, true) };
+});
+
+app.get("/invites/:token", async (request, reply) => {
+  const { token } = request.params as { token: string };
+  const { userId } = request.query as { userId?: string };
+  const plan = [...plans.values()].find((item) => item.inviteToken === token);
+  if (!plan)
+    return reply.code(404).send({
+      error:
+        "This invite link is unavailable. Ask the organizer for a new link.",
+    });
+  const {
+    inviteToken: _inviteToken,
+    myAvailability: _myAvailability,
+    ...preview
+  } = publicPlan(plan, getUser(userId)?.id);
+  return { plan: preview };
+});
+
+app.post("/invites/:token/respond", async (request, reply) => {
+  const { token } = request.params as { token: string };
+  const body = bodyOf<{ userId?: unknown; response?: unknown }>(request);
+  const user = getUser(body.userId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before responding to this invitation." });
+  if (body.response !== "joined" && body.response !== "declined")
+    return reply
+      .code(400)
+      .send({ error: "Choose whether to join or decline this invitation." });
+  const plan = [...plans.values()].find((item) => item.inviteToken === token);
+  if (!plan)
+    return reply.code(404).send({
+      error:
+        "This invite link is unavailable. Ask the organizer for a new link.",
+    });
+  if (user.id === plan.ownerId && body.response === "declined")
+    return reply
+      .code(400)
+      .send({ error: "The organizer cannot decline their own plan." });
+  plan.responses.set(user.id, body.response);
+  if (body.response === "joined" && !plan.memberIds.includes(user.id))
+    plan.memberIds.push(user.id);
+  if (body.response === "declined") {
+    plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id);
+    plan.availability.delete(user.id);
+    plan.optionVotes.delete(user.id);
+    plan.contributions.delete(user.id);
+  }
+  return { plan: publicPlan(plan, user.id, true) };
+});
+
+app.post("/plans/:planId/finalize", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{
+    userId?: unknown;
+    date?: unknown;
+    optionId?: unknown;
+    eventTime?: unknown;
+    eventLocation?: unknown;
+  }>(request);
+  const user = getUser(body.userId);
+  const plan = plans.get(planId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before finalizing this plan." });
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (plan.ownerId !== user.id)
+    return reply
+      .code(403)
+      .send({ error: "Only the organizer can finalize this plan." });
+  if (plan.finalizedAt)
+    return reply
+      .code(409)
+      .send({ error: "This plan has already been finalized." });
+  if (
+    !validDate(body.date) ||
+    (plan.dateMode === "fixed"
+      ? body.date !== plan.fixedDate
+      : !plan.dates.includes(body.date))
+  )
+    return reply.code(400).send({ error: "Choose a date from this plan." });
+  const optionId = typeof body.optionId === "string" ? body.optionId : "";
+  if (plan.options.length && !optionId)
+    return reply
+      .code(400)
+      .send({ error: "Choose the plan idea your group settled on." });
+  if (optionId && !plan.options.some((option) => option.id === optionId))
+    return reply.code(400).send({ error: "Choose an idea from this plan." });
+  const eventTime =
+    typeof body.eventTime === "string" ? body.eventTime.trim() : "";
+  const eventLocation =
+    typeof body.eventLocation === "string" ? body.eventLocation.trim() : "";
+  if (eventTime && !/^(0?[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/i.test(eventTime))
+    return reply
+      .code(400)
+      .send({ error: "Choose a valid time with AM or PM." });
+  if (eventLocation.length > 160)
+    return reply
+      .code(400)
+      .send({ error: "Keep the event location under 160 characters." });
+  const option = plan.options.find((item) => item.id === optionId);
+  plan.finalDate = body.date;
+  if (optionId) plan.finalOptionId = optionId;
+  else delete plan.finalOptionId;
+  if (eventTime) plan.eventTime = eventTime;
+  else delete plan.eventTime;
+  const finalLocation = eventLocation || option?.location;
+  if (finalLocation) plan.eventLocation = finalLocation;
+  else delete plan.eventLocation;
+  plan.finalizedAt = new Date().toISOString();
+  return { plan: publicPlan(plan, user.id, true) };
+});
+
+app.post("/plans/:planId/delete", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{ userId?: unknown }>(request);
+  const user = getUser(body.userId);
+  const plan = plans.get(planId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before deleting this event." });
+  if (!plan)
+    return reply
+      .code(404)
+      .send({ error: "This event has already been deleted." });
+  if (plan.ownerId !== user.id)
+    return reply
+      .code(403)
+      .send({ error: "Only the event owner can delete this event." });
+  plans.delete(planId);
+  return { deleted: true };
+});
+
+app.post("/plans/:planId/event/edit", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{
+    userId?: unknown;
+    eventTime?: unknown;
+    eventLocation?: unknown;
+  }>(request);
+  const user = getUser(body.userId);
+  const plan = plans.get(planId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before editing event details." });
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (plan.ownerId !== user.id)
+    return reply
+      .code(403)
+      .send({ error: "Only the organizer can edit event details." });
+  if (!plan.finalizedAt)
+    return reply
+      .code(409)
+      .send({ error: "Finalize the plan before editing event details." });
+  const eventTime =
+    typeof body.eventTime === "string" ? body.eventTime.trim() : "";
+  const eventLocation =
+    typeof body.eventLocation === "string" ? body.eventLocation.trim() : "";
+  if (eventTime && !/^(0?[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$/i.test(eventTime))
+    return reply
+      .code(400)
+      .send({ error: "Choose a valid time with AM or PM." });
+  if (eventLocation.length > 160)
+    return reply
+      .code(400)
+      .send({ error: "Keep the event location under 160 characters." });
+  if (eventTime) plan.eventTime = eventTime;
+  else delete plan.eventTime;
+  if (eventLocation) plan.eventLocation = eventLocation;
+  else delete plan.eventLocation;
+  return { plan: publicPlan(plan, user.id, true) };
+});
