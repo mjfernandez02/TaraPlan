@@ -3,6 +3,7 @@ import useEventActions from "./hooks/useEventActions";
 import EventDialogs from "./components/EventDialogs";
 import EventSections from "./components/EventSections";
 import EventHero from "./components/EventHero";
+import { downloadEventPdf } from "./downloadEventPdf";
 import type { Contribution, Plan, PlanCost, PlanNeed, User } from "./planTypes";
 
 type Dialog =
@@ -125,6 +126,19 @@ export default function EventDetails({
         <span className="eyebrow">
           CONFIRMED PLAN · {eventDateText.toUpperCase()}
         </span>
+        <button
+          className="button outline"
+          onClick={() => {
+            try {
+              downloadEventPdf(plan);
+              notify("Event details downloaded to your device.");
+            } catch {
+              notify("Could not create the event details PDF. Please try again.");
+            }
+          }}
+        >
+          Download event details
+        </button>
       </div>
       <EventHero plan={plan} selectedOption={selectedOption} eventDateText={eventDateText} isOwner={plan.ownerId === user.id} onEdit={() => { setEventTime(plan.eventTime ?? ""); setEventLocation(plan.eventLocation ?? ""); setDialog("event"); }} onDelete={() => setDialog("event-delete")} />
 
@@ -210,7 +224,7 @@ function TimePicker({
             ))}
           </select>
         </label>
-        <span>:</span>
+        <span className="time-separator" aria-hidden="true">:</span>
         <label>
           Minute
           <select
@@ -225,27 +239,30 @@ function TimePicker({
             ))}
           </select>
         </label>
-        <div className="period-switch">
-          <button
-            type="button"
-            className={period === "AM" ? "active" : ""}
-            onClick={() => {
-              setPeriod("AM");
-              onChange(`${hour}:${minute} AM`);
-            }}
-          >
-            AM
-          </button>
-          <button
-            type="button"
-            className={period === "PM" ? "active" : ""}
-            onClick={() => {
-              setPeriod("PM");
-              onChange(`${hour}:${minute} PM`);
-            }}
-          >
-            PM
-          </button>
+        <div className="period-field">
+          <span>Period</span>
+          <div className="period-switch" role="group" aria-label="AM or PM">
+            <button
+              type="button"
+              className={period === "AM" ? "active" : ""}
+              onClick={() => {
+                setPeriod("AM");
+                onChange(`${hour}:${minute} AM`);
+              }}
+            >
+              AM
+            </button>
+            <button
+              type="button"
+              className={period === "PM" ? "active" : ""}
+              onClick={() => {
+                setPeriod("PM");
+                onChange(`${hour}:${minute} PM`);
+              }}
+            >
+              PM
+            </button>
+          </div>
         </div>
       </div>
       {value && (
