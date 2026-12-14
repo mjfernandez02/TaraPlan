@@ -1,14 +1,22 @@
 /* Responsive event and budget layouts. */
 @media (max-width: 800px) {
+  .finalize-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .event-page {
     width: 88vw;
   }
   .event-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr);
     align-items: flex-start;
-    flex-direction: column;
+    gap: 22px;
   }
-  .event-hero > .button {
-    align-self: flex-start;
+  .event-owner-actions {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .event-viewer {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr) !important;
   }
   .event-section-heading {
     align-items: flex-start;
@@ -19,7 +27,7 @@
   }
   .cost-table-head,
   .cost-row {
-    min-width: 770px;
+    min-width: 500px;
   }
   .contribution-list {
     overflow-x: auto;
@@ -61,8 +69,12 @@
     text-align: left;
   }
   .event-hero {
+    grid-template-columns: minmax(0, 1fr);
     padding: 23px;
   }
+  .event-hero.event-viewer { grid-template-columns: minmax(0, 1fr) !important; }
+  .event-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-owner-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event-hero h1 {
     font-size: 36px;
   }
@@ -93,43 +105,5 @@
   }
   .dialog-actions {
     flex-wrap: wrap;
-  }
-}
-
-.event-owner-actions {
-  display: grid;
-  gap: 8px;
-  min-width: 150px;
-}
-.event-delete-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 10px;
-  border: 1px solid #56736b;
-  border-radius: 8px;
-  background: transparent;
-  color: #f3c4b1;
-  font:
-    600 10px "DM Sans",
-    sans-serif;
-}
-.event-delete-button:hover {
-  background: #34564f;
-}
-.event-delete-button svg {
-  width: 14px;
-  height: 14px;
-}
-.event-hero .event-delete-button:focus-visible {
-  outline: 2px solid var(--lime);
-  outline-offset: 2px;
-}
-@media (max-width: 800px) {
-  .event-owner-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
   }
 }

@@ -1,37 +1,69 @@
 import type { Plan, PlanOption } from "../planTypes";
-type Props = { plan: Plan; selectedOption?: PlanOption; eventDateText: string; isOwner: boolean; onEdit: () => void; onDelete: () => void };
-export default function EventHero({ plan, selectedOption, eventDateText, isOwner, onEdit, onDelete }: Props) {
+
+type Props = {
+  plan: Plan;
+  selectedOption?: PlanOption;
+  eventDateText: string;
+  isOwner: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+};
+
+export default function EventHero({
+  plan,
+  selectedOption,
+  eventDateText,
+  isOwner,
+  onEdit,
+  onDelete,
+}: Props) {
   return (
-      <header className="event-hero">
-        <div>
-          <span className="eyebrow">THE DAY IS SET</span>
-          <h1>{plan.title}</h1>
-          {selectedOption && <h2>{selectedOption.title}</h2>}
-          <div className="event-facts">
-            <span>▣ {eventDateText}</span>
-            {plan.eventTime && <span>◷ {plan.eventTime}</span>}
-            {plan.eventLocation && <span>⌖ {plan.eventLocation}</span>}
-          </div>
-          {selectedOption?.description && <p>{selectedOption.description}</p>}
-        </div>
-        {isOwner && (
-          <div className="event-owner-actions">
-            <button
-              className="button primary"
-              onClick={onEdit}
-            >
-              Edit event details
-            </button>
-            <button
-              className="event-delete-button"
-              onClick={onDelete}
-            >
-              <MenuTrashIcon />
-              Delete event
-            </button>
+    <header className={`event-hero ${isOwner ? "event-owner" : "event-viewer"}`}>
+      <div className="event-hero-copy">
+        <span className="eyebrow">THE DAY IS SET</span>
+        <h1>{plan.title}</h1>
+        {selectedOption && (
+          <div className="event-idea">
+            <span className="event-detail-label">PLAN IDEA</span>
+            <h2>{selectedOption.title}</h2>
           </div>
         )}
-      </header>
+        {selectedOption?.description && (
+          <p className="event-hero-description">{selectedOption.description}</p>
+        )}
+      </div>
+
+      <div className={`event-meta-grid ${!plan.eventTime && !plan.eventLocation ? "event-meta-single" : ""}`} aria-label="Event details">
+        <div className="event-meta-item">
+          <span className="event-detail-label">DATE</span>
+          <strong>{eventDateText}</strong>
+        </div>
+        {plan.eventTime && (
+          <div className="event-meta-item">
+            <span className="event-detail-label">TIME</span>
+            <strong>{plan.eventTime}</strong>
+          </div>
+        )}
+        {plan.eventLocation && (
+          <div className="event-meta-item event-meta-location">
+            <span className="event-detail-label">LOCATION</span>
+            <strong>{plan.eventLocation}</strong>
+          </div>
+        )}
+      </div>
+
+      {isOwner && (
+        <div className="event-owner-actions">
+          <button className="button primary" onClick={onEdit}>
+            Edit event details
+          </button>
+          <button className="event-delete-button" onClick={onDelete}>
+            <MenuTrashIcon />
+            Delete event
+          </button>
+        </div>
+      )}
+    </header>
   );
 }
 
