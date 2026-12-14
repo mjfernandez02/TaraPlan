@@ -163,14 +163,19 @@ export default function OptionVoting({
           </div>
         </div>
         {plan.options.length ? (
-          <div className="option-grid">
+          <div
+            className={`option-grid ${plan.options.length > 2 ? "option-grid-scroll" : ""}`}
+            role="region"
+            aria-label={plan.options.length > 2 ? "Plan ideas. Scroll to see two ideas at a time." : "Plan ideas"}
+            tabIndex={plan.options.length > 2 ? 0 : undefined}
+          >
             {plan.options.map((option) => (
               <article
                 className={`option-card ${option.myVote ? "option-picked" : ""} ${highestVotes > 0 && option.voteCount === highestVotes ? "option-top" : ""}`}
                 key={option.id}
               >
                 <div className="option-card-head">
-                  <span className="eyebrow">IDEA</span>
+                  <span className="eyebrow">PLAN IDEA</span>
                   <button
                     className="details-button"
                     aria-label={`Details for ${option.title}`}
@@ -183,9 +188,21 @@ export default function OptionVoting({
                 </div>
                 <h3>{option.title}</h3>
                 {option.description && (
-                  <p className="option-summary">{option.description}</p>
+                  <div className="option-description">
+                    <span className="option-info-label">ABOUT THIS IDEA</span>
+                    <p className="option-summary">{option.description}</p>
+                  </div>
                 )}
-                <div className="option-meta">
+                <div
+                  className="option-meta option-info-grid"
+                  role="group"
+                  aria-label={[
+                    option.location ? `Location: ${option.location}` : "",
+                    option.estimatedCostPerPerson !== undefined
+                      ? `Estimated cost per person: ${money(option.estimatedCostPerPerson)}`
+                      : "",
+                  ].filter(Boolean).join(". ") || undefined}
+                >
                   {option.location && <span>⌖ {option.location}</span>}
                   {option.estimatedCostPerPerson !== undefined && (
                     <strong>
@@ -220,6 +237,9 @@ export default function OptionVoting({
               </article>
             ))}
           </div>
+          {plan.options.length > 2 && (
+            <p className="option-scroll-hint">Scroll to explore all ideas · two shown at a time</p>
+          )}
         ) : (
           <div className="option-empty">
             <span>✳</span>
