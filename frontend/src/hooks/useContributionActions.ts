@@ -1,8 +1,8 @@
 import type { ChangeEvent, FormEvent } from "react";
-import type { Contribution, Plan, User } from "../planTypes";
+import type { Plan, User } from "../planTypes";
 
-type Dialog = "event" | "event-delete" | "need-add" | "need-edit" | "need-delete" | "cost-add" | "cost-edit" | "cost-delete" | "payment" | "proof" | null;
-type Props = { plan: Plan; user: User; notify: (message: string) => void; onPlanChange: (plan: Plan) => void; setDialog: (dialog: Dialog) => void; contribution: Contribution | null; contributionStatus: "unmarked" | "marked_paid"; proofFile: File | null; setProofFile: (file: File | null) => void; removeProof: boolean; setRemoveProof: (remove: boolean) => void; setPreviewUrl: (url: string) => void; setProofView: (value: { dataUrl: string; name?: string } | null) => void; setBusy: (busy: boolean) => void };
+type Dialog = "event" | "event-delete" | "need-add" | "need-edit" | "need-delete" | "cost-add" | "cost-edit" | "cost-delete" | "contribution-add" | "payment" | "proof" | null;
+type Props = { plan: Plan; user: User; notify: (message: string) => void; onPlanChange: (plan: Plan) => void; setDialog: (dialog: Dialog) => void; contributionStatus: "unmarked" | "marked_paid"; proofFile: File | null; setProofFile: (file: File | null) => void; removeProof: boolean; setRemoveProof: (remove: boolean) => void; setPreviewUrl: (url: string) => void; setProofView: (value: { dataUrl: string; name?: string } | null) => void; setBusy: (busy: boolean) => void };
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 async function send<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -18,7 +18,7 @@ function toDataUrl(file: File) {
     reader.readAsDataURL(file);
   });
 }
-export default function useContributionActions({ plan, user, notify, onPlanChange, setDialog, contribution, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy }: Props) {
+export default function useContributionActions({ plan, user, notify, onPlanChange, setDialog, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy }: Props) {
   function applyPlan(result: { plan: Plan }, message: string) {
     onPlanChange(result.plan);
     setDialog(null);
@@ -46,7 +46,13 @@ export default function useContributionActions({ plan, user, notify, onPlanChang
 
   async function saveContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!contribution) return;
+    const form = new FormData(event.currentTarget);
+    const memberId = String(form.get("memberId") ?? "");
+    const amount = Number(form.get("amount"));
+    if (!memberId || !Number.isFinite(amount)) {
+      notify("Choose a person and enter a valid contribution amount.");
+      return;
+    }
     setBusy(true);
     try {
       const proofDataUrl = proofFile
@@ -58,17 +64,14 @@ export default function useContributionActions({ plan, user, notify, onPlanChang
         `/plans/${plan.id}/contribution`,
         {
           userId: user.id,
+          memberId,
+          amount,
           status: contributionStatus,
           proofDataUrl,
           proofImageName: proofFile?.name,
         },
       );
-      applyPlan(
-        result,
-        contributionStatus === "marked_paid"
-          ? "Your payment update is shared with the group."
-          : "Your payment status is now unmarked.",
-      );
+      applyPlan(result, "Contribution details are saved for the group.");
       setProofFile(null);
       setPreviewUrl("");
     } catch (error) {

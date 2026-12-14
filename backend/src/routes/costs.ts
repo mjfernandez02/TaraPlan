@@ -10,8 +10,6 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     userId?: unknown;
     title?: unknown;
     amount?: unknown;
-    responsibleId?: unknown;
-    status?: unknown;
   }>(request);
   const user = getUser(body.userId);
   const plan = plans.get(planId);
@@ -39,17 +37,10 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a cost name and a valid PHP amount." });
-  const responsibleId =
-    typeof body.responsibleId === "string" &&
-    plan.memberIds.includes(body.responsibleId)
-      ? body.responsibleId
-      : undefined;
   plan.costs.push({
     id: randomUUID(),
     title,
     amount,
-    ...(responsibleId ? { responsibleId } : {}),
-    status: body.status === "paid" ? "paid" : "planned",
     createdById: user.id,
     createdAt: new Date().toISOString(),
   });
@@ -65,8 +56,6 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     userId?: unknown;
     title?: unknown;
     amount?: unknown;
-    responsibleId?: unknown;
-    status?: unknown;
   }>(request);
   const user = getUser(body.userId);
   const plan = plans.get(planId);
@@ -97,14 +86,6 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a cost name and a valid PHP amount." });
-  if (body.responsibleId === "") delete item.responsibleId;
-  else if (
-    typeof body.responsibleId === "string" &&
-    plan.memberIds.includes(body.responsibleId)
-  )
-    item.responsibleId = body.responsibleId;
-  if (body.status === "planned" || body.status === "paid")
-    item.status = body.status;
   item.title = title;
   item.amount = amount;
   return { plan: publicPlan(plan, user.id, true) };

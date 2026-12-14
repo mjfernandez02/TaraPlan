@@ -7,6 +7,8 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
   const { planId } = request.params as { planId: string };
   const body = bodyOf<{
     userId?: unknown;
+    memberId?: unknown;
+    amount?: unknown;
     status?: unknown;
     proofDataUrl?: unknown;
     proofImageName?: unknown;
@@ -14,9 +16,7 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
   const user = getUser(body.userId);
   const plan = plans.get(planId);
   if (!user)
-    return reply
-      .code(401)
-      .send({ error: "Sign in before updating your payment status." });
+    return reply.code(401).send({ error: "Sign in before adding a contribution." });
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
   if (!plan.finalizedAt)
     return reply
@@ -26,9 +26,22 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
     return reply
       .code(403)
       .send({ error: "Join this plan before updating a contribution." });
+  const memberId =
+    typeof body.memberId === "string" ? body.memberId : user.id;
+  if (!plan.memberIds.includes(memberId))
+    return reply.code(400).send({ error: "Choose a person in this group." });
+  if (memberId !== user.id && user.id !== plan.ownerId)
+    return reply.code(403).send({ error: "Only the organizer can add someone else." });
+  if (
+    typeof body.amount !== "number" ||
+    !Number.isFinite(body.amount) ||
+    body.amount < 0 ||
+    body.amount > 100000000
+  )
+    return reply.code(400).send({ error: "Enter a valid contribution amount." });
   if (body.status !== "unmarked" && body.status !== "marked_paid")
     return reply.code(400).send({ error: "Choose a valid payment update." });
-  const previous = plan.contributions.get(user.id);
+  const previous = plan.contributions.get(memberId);
   let proofDataUrl = previous?.proofDataUrl;
   let proofImageName = previous?.proofImageName;
   if (body.proofDataUrl === null || body.proofDataUrl === "") {
@@ -53,7 +66,8 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
         ? body.proofImageName.replace(/[\\/<>:"|?*]/g, "").slice(0, 120)
         : "Payment proof";
   }
-  plan.contributions.set(user.id, {
+  plan.contributions.set(memberId, {
+    amount: body.amount,
     status: body.status,
     ...(proofDataUrl ? { proofDataUrl } : {}),
     ...(proofImageName ? { proofImageName } : {}),
@@ -77,7 +91,7 @@ app.get(
     if (!plan.memberIds.includes(user.id) || !plan.memberIds.includes(memberId))
       return reply
         .code(403)
-        .send({ error: "Join the plan to view its payment updates." });
+      .send({ error: "Join the plan to view its payment updates." });
     const contribution = plan.contributions.get(memberId);
     if (!contribution?.proofDataUrl)
       return reply.code(404).send({ error: "No proof photo was added." });

@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { Plan, PlanCost, PlanNeed } from "../planTypes";
+import SelectControl from "./SelectControl";
 type Dialog = "need-add" | "need-edit" | "need-delete" | "cost-add" | "cost-edit" | "cost-delete" | null;
 type Props = { dialog: Dialog; setDialog: (dialog: Dialog | null) => void; busy: boolean; plan: Plan; need: PlanNeed | null; cost: PlanCost | null; saveNeed: (event: FormEvent<HTMLFormElement>) => void; deleteNeed: () => void; saveCost: (event: FormEvent<HTMLFormElement>) => void; deleteCost: () => void };
 export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, cost, saveNeed, deleteNeed, saveCost, deleteCost }: Props) {
@@ -35,28 +36,21 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                   </label>
                   <label>
                     Person responsible
-                    <select
+                    <SelectControl
                       name="responsibleId"
                       defaultValue={need?.responsibleId ?? ""}
-                    >
-                      <option value="">Choose a group member (optional)</option>
-                      {plan.members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.displayName}
-                        </option>
-                      ))}
-                    </select>
+                      includePlaceholderOption
+                      placeholder="Choose a group member (optional)"
+                      options={plan.members.map((member) => ({ value: member.id, label: member.displayName }))}
+                    />
                   </label>
                   <label>
                     Status
-                    <select
+                    <SelectControl
                       name="status"
                       defaultValue={need?.status ?? "needed"}
-                    >
-                      <option value="needed">Needed</option>
-                      <option value="offered">Offered</option>
-                      <option value="covered">Covered</option>
-                    </select>
+                      options={[{ value: "needed", label: "Needed" }, { value: "offered", label: "Offered" }, { value: "covered", label: "Covered" }]}
+                    />
                   </label>
                   <button className="button primary full" disabled={busy}>
                     {busy
@@ -123,30 +117,6 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                       defaultValue={cost?.amount ?? ""}
                       placeholder="0.00"
                     />
-                  </label>
-                  <label>
-                    Person responsible
-                    <select
-                      name="responsibleId"
-                      defaultValue={cost?.responsibleId ?? ""}
-                    >
-                      <option value="">Choose a group member (optional)</option>
-                      {plan.members.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.displayName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Cost status
-                    <select
-                      name="status"
-                      defaultValue={cost?.status ?? "planned"}
-                    >
-                      <option value="planned">Not paid</option>
-                      <option value="paid">Paid</option>
-                    </select>
                   </label>
                   <button className="button primary full" disabled={busy}>
                     {busy

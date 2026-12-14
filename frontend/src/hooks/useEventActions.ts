@@ -17,6 +17,7 @@ type Dialog =
   | "cost-add"
   | "cost-edit"
   | "cost-delete"
+  | "contribution-add"
   | "payment"
   | "proof"
   | null;
@@ -32,7 +33,6 @@ type Props = {
   setNeed: (need: PlanNeed | null) => void;
   cost: PlanCost | null;
   setCost: (cost: PlanCost | null) => void;
-  contribution: Contribution | null;
   setContribution: (item: Contribution | null) => void;
   contributionStatus: "unmarked" | "marked_paid";
   setContributionStatus: Dispatch<SetStateAction<"unmarked" | "marked_paid">>;
@@ -72,7 +72,6 @@ export default function useEventActions({
   setNeed,
   cost,
   setCost,
-  contribution,
   setContribution,
   contributionStatus,
   setContributionStatus,
@@ -105,6 +104,15 @@ export default function useEventActions({
     setRemoveProof(false);
     setPreviewUrl("");
     setDialog("payment");
+  }
+
+  function openAddContribution() {
+    setContribution(null);
+    setContributionStatus("unmarked");
+    setProofFile(null);
+    setRemoveProof(false);
+    setPreviewUrl("");
+    setDialog("contribution-add");
   }
 
   async function saveEvent(event: FormEvent<HTMLFormElement>) {
@@ -212,8 +220,6 @@ export default function useEventActions({
       userId: user.id,
       title: form.get("title"),
       amount: Number(form.get("amount")),
-      responsibleId: form.get("responsibleId"),
-      status: form.get("status"),
     };
     const path =
       dialog === "cost-edit" && cost
@@ -253,12 +259,13 @@ export default function useEventActions({
     }
   }
 
-  const contributionActions = useContributionActions({ plan, user, notify, onPlanChange, setDialog, contribution, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy });
+  const contributionActions = useContributionActions({ plan, user, notify, onPlanChange, setDialog, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy });
 
   return {
     openNeed,
     openCost,
     openPayment,
+    openAddContribution,
     saveEvent,
     deleteEvent,
     saveNeed,

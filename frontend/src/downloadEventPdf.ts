@@ -98,11 +98,9 @@ function createLines(plan: Plan): PdfLine[] {
   lines.push({ text: `SHARED COSTS (${plan.costs.length})`, kind: "section" });
   if (plan.costs.length) {
     for (const item of plan.costs) {
-      lines.push({ text: `${item.title} - ${money(item.amount)} - ${item.status === "paid" ? "PAID" : "NOT PAID"}`, kind: "body" });
-      lines.push({ text: `Responsible: ${item.responsibleName || "Not assigned"}`, kind: "small" });
+      lines.push({ text: `${item.title} - ${money(item.amount)}`, kind: "body" });
     }
     lines.push({ text: `Total planned costs: ${money(total)}`, kind: "body" });
-    lines.push({ text: `Suggested share for ${plan.joinedCount} people: ${money(total / Math.max(1, plan.joinedCount))} each`, kind: "body" });
   } else {
     lines.push({ text: "No shared costs added.", kind: "body" });
   }
@@ -110,13 +108,12 @@ function createLines(plan: Plan): PdfLine[] {
   const paidContributions = plan.contributions.filter(
     (item) => item.status === "marked_paid",
   ).length;
-  const memberCount = Math.max(1, plan.members.length);
   lines.push({ text: "", kind: "body" });
   lines.push({ text: `GROUP CONTRIBUTIONS (${paidContributions}/${plan.contributions.length} MARKED PAID)`, kind: "section" });
   if (plan.contributions.length) {
     for (const item of plan.contributions) {
       const status = item.status === "marked_paid" ? "MARKED PAID" : "NOT MARKED PAID";
-      lines.push({ text: `${item.displayName} - ${money(total / memberCount)} - ${status}`, kind: "body" });
+      lines.push({ text: `${item.displayName} - ${money(item.amount)} - ${status}`, kind: "body" });
     }
   } else {
     lines.push({ text: "No contribution updates yet.", kind: "body" });

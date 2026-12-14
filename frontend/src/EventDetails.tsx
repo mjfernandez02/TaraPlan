@@ -3,6 +3,7 @@ import useEventActions from "./hooks/useEventActions";
 import EventDialogs from "./components/EventDialogs";
 import EventSections from "./components/EventSections";
 import EventHero from "./components/EventHero";
+import SelectControl from "./components/SelectControl";
 import { downloadEventPdf } from "./downloadEventPdf";
 import type { Contribution, Plan, PlanCost, PlanNeed, User } from "./planTypes";
 
@@ -16,6 +17,7 @@ type Dialog =
   | "cost-edit"
   | "cost-delete"
   | "payment"
+  | "contribution-add"
   | "proof"
   | null;
 
@@ -77,12 +79,21 @@ export default function EventDetails({
   );
 
   const totalCost = plan.costs.reduce((sum, item) => sum + item.amount, 0);
-  const memberCount = Math.max(1, plan.members.length);
-  const perPerson = totalCost / memberCount;
+  const memberCount = plan.contributions.length;
+  const totalContributions = plan.contributions.reduce(
+    (sum, item) => sum + item.amount,
+    0,
+  );
   const paidCount = plan.contributions.filter(
     (item) => item.status === "marked_paid",
   ).length;
-  const progress = Math.min(100, Math.round((paidCount / memberCount) * 100));
+  const paidAmount = plan.contributions.reduce(
+    (sum, item) => sum + (item.status === "marked_paid" ? item.amount : 0),
+    0,
+  );
+  const progress = totalContributions
+    ? Math.min(100, Math.round((paidAmount / totalContributions) * 100))
+    : 0;
   const selectedOption = plan.options.find(
     (item) => item.id === plan.finalOptionId,
   );
@@ -99,7 +110,6 @@ export default function EventDetails({
     setNeed,
     cost,
     setCost,
-    contribution,
     setContribution,
     contributionStatus,
     setContributionStatus,
@@ -149,13 +159,14 @@ export default function EventDetails({
         php={php}
         totalCost={totalCost}
         memberCount={memberCount}
-        perPerson={perPerson}
+        totalContributions={totalContributions}
         paidCount={paidCount}
         progress={progress}
         mayManage={mayManage}
         openNeed={actions.openNeed}
         openCost={actions.openCost}
         openPayment={actions.openPayment}
+        openAddContribution={actions.openAddContribution}
         viewProof={actions.viewProof}
       />
       <EventDialogs
@@ -163,6 +174,7 @@ export default function EventDetails({
         setDialog={setDialog}
         busy={busy}
         plan={plan}
+        userId={user.id}
         eventLocation={eventLocation}
         eventTime={eventTime}
         setEventTime={setEventTime}
@@ -175,8 +187,6 @@ export default function EventDetails({
         removeProof={removeProof}
         setRemoveProof={setRemoveProof}
         proofView={proofView}
-        perPerson={perPerson}
-        php={php}
         TimePicker={TimePicker}
         saveEvent={actions.saveEvent}
         deleteEvent={actions.deleteEvent}
@@ -210,34 +220,26 @@ function TimePicker({
       <div className="time-input-row">
         <label>
           Hour
-          <select
+          <SelectControl
             value={hour}
-            onChange={(event) => {
-              setHour(event.target.value);
-              onChange(`${event.target.value}:${minute} ${period}`);
+            onChange={(value) => {
+              setHour(value);
+              onChange(`${value}:${minute} ${period}`);
             }}
-          >
-            {Array.from({ length: 12 }, (_, index) =>
-              String(index + 1).padStart(2, "0"),
-            ).map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
+            options={Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0")).map((item) => ({ value: item, label: item }))}
+          />
         </label>
         <span className="time-separator" aria-hidden="true">:</span>
         <label>
           Minute
-          <select
+          <SelectControl
             value={minute}
-            onChange={(event) => {
-              setMinute(event.target.value);
-              onChange(`${hour}:${event.target.value} ${period}`);
+            onChange={(value) => {
+              setMinute(value);
+              onChange(`${hour}:${value} ${period}`);
             }}
-          >
-            {["00", "15", "30", "45"].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
+            options={["00", "15", "30", "45"].map((item) => ({ value: item, label: item }))}
+          />
         </label>
         <div className="period-field">
           <span>Period</span>

@@ -18,8 +18,7 @@
 .cost-row {
   display: grid;
   grid-template-columns:
-    minmax(130px, 1.5fr) minmax(90px, 0.7fr) minmax(120px, 1fr)
-    minmax(105px, 0.8fr) minmax(110px, 0.8fr);
+    minmax(180px, 1.6fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr);
   align-items: center;
   gap: 13px;
   padding: 14px 17px;
@@ -135,6 +134,9 @@
 }
 .contribution-row .proof-link {
   padding: 0;
+}
+.contribution-empty {
+  margin: 8px 0;
 }
 .proof-preview,
 .proof-view {

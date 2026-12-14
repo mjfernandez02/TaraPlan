@@ -14,6 +14,7 @@ type Dialog =
   | "cost-edit"
   | "cost-delete"
   | "payment"
+  | "contribution-add"
   | "proof"
   | null;
 type Props = {
@@ -21,6 +22,7 @@ type Props = {
   setDialog: (dialog: Dialog) => void;
   busy: boolean;
   plan: Plan;
+  userId: string;
   eventLocation: string;
   eventTime: string;
   setEventTime: (time: string) => void;
@@ -33,8 +35,6 @@ type Props = {
   removeProof: boolean;
   setRemoveProof: (remove: boolean) => void;
   proofView: { dataUrl: string; name?: string } | null;
-  perPerson: number;
-  php: (amount: number) => string;
   TimePicker: ComponentType<{
     value: string;
     onChange: (time: string) => void;
@@ -55,6 +55,7 @@ export default function EventDialogs(props: Props) {
     setDialog,
     busy,
     plan,
+    userId,
     eventLocation,
     eventTime,
     setEventTime,
@@ -67,8 +68,6 @@ export default function EventDialogs(props: Props) {
     removeProof,
     setRemoveProof,
     proofView,
-    perPerson,
-    php,
     TimePicker,
     saveEvent,
     deleteEvent,
@@ -154,7 +153,7 @@ export default function EventDialogs(props: Props) {
             <NeedCostDialogs dialog={dialog === "need-add" || dialog === "need-edit" || dialog === "need-delete" || dialog === "cost-add" || dialog === "cost-edit" || dialog === "cost-delete" ? dialog : null} setDialog={setDialog} busy={busy} plan={plan} need={need} cost={cost} saveNeed={saveNeed} deleteNeed={deleteNeed} saveCost={saveCost} deleteCost={deleteCost} />
             <ContributionDialogs
               dialog={
-                dialog === "payment" || dialog === "proof" ? dialog : null
+              dialog === "payment" || dialog === "contribution-add" || dialog === "proof" ? dialog : null
               }
               contribution={contribution}
               contributionStatus={contributionStatus}
@@ -163,8 +162,8 @@ export default function EventDialogs(props: Props) {
               removeProof={removeProof}
               setRemoveProof={setRemoveProof}
               proofView={proofView}
-              perPerson={perPerson}
-              php={php}
+              plan={plan}
+              userId={userId}
               busy={busy}
               chooseProof={chooseProof}
               saveContribution={saveContribution}

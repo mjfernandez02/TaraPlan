@@ -1,4 +1,5 @@
 import type { Plan, PlanNeed, PlanCost, Contribution } from "../planTypes";
+import InfoHint from "./InfoHint";
 type Props = {
   plan: Plan;
   userId: string;
@@ -6,7 +7,7 @@ type Props = {
   php: (amount: number) => string;
   totalCost: number;
   memberCount: number;
-  perPerson: number;
+  totalContributions: number;
   paidCount: number;
   progress: number;
   mayManage: (creatorId: string) => boolean;
@@ -19,6 +20,7 @@ type Props = {
     item?: PlanCost,
   ) => void;
   openPayment: (item: Contribution) => void;
+  openAddContribution: () => void;
   viewProof: (item: Contribution) => void;
 };
 export default function EventSections({
@@ -28,13 +30,14 @@ export default function EventSections({
   php,
   totalCost,
   memberCount,
-  perPerson,
+  totalContributions,
   paidCount,
   progress,
   mayManage,
   openNeed,
   openCost,
   openPayment,
+  openAddContribution,
   viewProof,
 }: Props) {
   return (
@@ -43,7 +46,7 @@ export default function EventSections({
         <div className="event-section-heading">
           <div>
             <span className="eyebrow">01 / GET READY</span>
-            <h2>What should we bring or take care of?</h2>
+            <h2>What should we bring or take care of? <InfoHint>Add checklist items, assign a person, and update each item's status.</InfoHint></h2>
           </div>
           <button
             className="button outline"
@@ -91,9 +94,6 @@ export default function EventSections({
         ) : (
           <div className="event-empty">
             <strong>Nothing on the checklist yet.</strong>
-            <span>
-              Add a need, assign a person, and keep its status up to date.
-            </span>
           </div>
         )}
       </section>
@@ -102,7 +102,7 @@ export default function EventSections({
         <div className="event-section-heading">
           <div>
             <span className="eyebrow">02 / SHARED COSTS</span>
-            <h2>What needs to be paid?</h2>
+            <h2>What needs to be paid? <InfoHint>Add each cost separately. Add people and their amounts, payment status, and proof in Group Contributions below. TaraPlan records updates but does not collect, transfer, or verify money.</InfoHint></h2>
           </div>
           <button
             className="button outline"
@@ -116,8 +116,6 @@ export default function EventSections({
             <div className="cost-table-head">
               <span>WHAT FOR</span>
               <span>AMOUNT</span>
-              <span>PERSON RESPONSIBLE</span>
-              <span>STATUS</span>
               <span />
             </div>
             {plan.costs.map((item) => (
@@ -127,10 +125,6 @@ export default function EventSections({
                   <small>Added by {item.createdByName}</small>
                 </strong>
                 <b>{php(item.amount)}</b>
-                <span>{item.responsibleName ?? "Unassigned"}</span>
-                <span className={`status-pill cost-${item.status}`}>
-                  {item.status === "paid" ? "Paid" : "Not paid"}
-                </span>
                 {mayManage(item.createdById) && (
                   <div className="row-actions">
                     <button onClick={() => openCost("cost-edit", item)}>
@@ -150,9 +144,6 @@ export default function EventSections({
         ) : (
           <div className="event-empty">
             <strong>No shared costs added.</strong>
-            <span>
-              Add each cost separately and assign someone to handle it.
-            </span>
           </div>
         )}
       </section>
@@ -167,37 +158,47 @@ export default function EventSections({
               {php(totalCost)} <small>total planned costs</small>
             </h2>
             <p>
-              {php(perPerson)} per person · divided among {memberCount}{" "}
+              {php(totalContributions)} assigned across {memberCount}{" "}
               {memberCount === 1 ? "person" : "people"}
             </p>
           </div>
           <div className="progress-copy">
+            {plan.members.some(
+              (member) =>
+                !plan.contributions.some((item) => item.userId === member.id) &&
+                (member.id === userId || userId === plan.ownerId),
+            ) && (
+              <button className="button outline" onClick={openAddContribution}>
+                + Add a person
+              </button>
+            )}
             <strong>{progress}%</strong>
-            <span>of the group marked paid</span>
+            <span>of assigned contributions marked paid</span>
           </div>
         </div>
         <div className="budget-track">
           <div style={{ width: `${progress}%` }} />
         </div>
-        <p className="budget-note">
-          TaraPlan only records your group’s updates. It does not collect,
-          transfer, or verify money.
-        </p>
         <div className="contribution-list">
           <div className="contribution-heading">
             <span>PERSON</span>
-            <span>SHARE</span>
+            <span>AMOUNT</span>
             <span>STATUS</span>
             <span>PROOF PHOTO</span>
             <span />
           </div>
+          {plan.contributions.length === 0 && (
+            <div className="event-empty contribution-empty">
+              <strong>No people added yet.</strong>
+            </div>
+          )}
           {plan.contributions.map((item) => (
             <div className="contribution-row" key={item.userId}>
               <strong>
                 {item.displayName}
                 {item.userId === userId ? " (you)" : ""}
               </strong>
-              <span>{php(perPerson)}</span>
+              <span>{php(item.amount)}</span>
               <span
                 className={`status-pill ${item.status === "marked_paid" ? "status-covered" : "status-needed"}`}
               >
@@ -219,12 +220,12 @@ export default function EventSections({
                 )}
               </span>
               <span>
-                {item.userId === userId && (
+                {(item.userId === userId || userId === plan.ownerId) && (
                   <button
                     className="row-edit"
                     onClick={() => openPayment(item)}
                   >
-                    Update mine
+                    Edit
                   </button>
                 )}
               </span>
