@@ -46,7 +46,13 @@ export default function EventSections({
         <div className="event-section-heading">
           <div>
             <span className="eyebrow">01 / GET READY</span>
-            <h2>What should we bring or take care of? <InfoHint>Add checklist items, assign a person, and update each item's status.</InfoHint></h2>
+            <h2>
+              What should we bring or take care of?{" "}
+              <InfoHint>
+                Add checklist items, assign a person, and update each item's
+                status.
+              </InfoHint>
+            </h2>
           </div>
           <button
             className="button outline"
@@ -102,7 +108,14 @@ export default function EventSections({
         <div className="event-section-heading">
           <div>
             <span className="eyebrow">02 / SHARED COSTS</span>
-            <h2>What needs to be paid? <InfoHint>Add each cost separately. Add people and their amounts, payment status, and proof in Group Contributions below. TaraPlan records updates but does not collect, transfer, or verify money.</InfoHint></h2>
+            <h2>
+              What needs to be paid?{" "}
+              <InfoHint>
+                Add each cost separately. Add people and their amounts, payment
+                status, and proof in Group Contributions below. TaraPlan records
+                updates but does not collect, transfer, or verify money.
+              </InfoHint>
+            </h2>
           </div>
           <button
             className="button outline"

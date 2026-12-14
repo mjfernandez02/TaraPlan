@@ -1,12 +1,6 @@
 /** Date availability and polling endpoints. */
 import { app } from "../app.js";
-import {
-  plans,
-  validDate,
-  publicPlan,
-  bodyOf,
-  getUser,
-} from "../domain.js";
+import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 
 app.post("/plans/:planId/availability", async (request, reply) => {
@@ -61,8 +55,7 @@ app.post("/plans/:planId/availability", async (request, reply) => {
     times.length > plan.timeSuggestions.length ||
     new Set(times).size !== times.length ||
     !times.every(
-      (time) =>
-        typeof time === "string" && plan.timeSuggestions.includes(time),
+      (time) => typeof time === "string" && plan.timeSuggestions.includes(time),
     )
   ) {
     return reply.code(400).send({ error: "Choose valid available times." });
@@ -95,10 +88,15 @@ app.post("/plans/:planId/time-suggestions", async (request, reply) => {
     plan.votingDeadline < new Date().toISOString().slice(0, 10)
   )
     return reply.code(409).send({ error: "Time voting has closed." });
-  if (typeof body.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time))
+  if (
+    typeof body.time !== "string" ||
+    !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time)
+  )
     return reply.code(400).send({ error: "Choose a valid time." });
   if (plan.timeSuggestions.includes(body.time))
-    return reply.code(409).send({ error: "That time has already been suggested." });
+    return reply
+      .code(409)
+      .send({ error: "That time has already been suggested." });
   plan.timeSuggestions.push(body.time);
   plan.timeSuggestions.sort();
   return { plan: publicPlan(plan, user.id, true) };

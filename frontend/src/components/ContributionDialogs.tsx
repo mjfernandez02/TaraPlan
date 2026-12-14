@@ -48,21 +48,42 @@ export default function ContributionDialogs({
         <>
           <span className="eyebrow">GROUP CONTRIBUTION</span>
           <h2 id="event-dialog-title">
-            {dialog === "contribution-add" ? "Add a person" : `Edit ${contribution?.displayName ?? "contribution"}`}
-            <InfoHint>Record the amount this person will pay, their status, and optional proof. Proof photos can be PNG, JPEG, or WebP up to 2 MB. TaraPlan records updates but does not verify payments.</InfoHint>
+            {dialog === "contribution-add"
+              ? "Add a person"
+              : `Edit ${contribution?.displayName ?? "contribution"}`}
+            <InfoHint>
+              Record the amount this person will pay, their status, and optional
+              proof. Proof photos can be PNG, JPEG, or WebP up to 2 MB. TaraPlan
+              records updates but does not verify payments.
+            </InfoHint>
           </h2>
           <form className="option-form" onSubmit={saveContribution}>
             {dialog === "contribution-add" ? (
               <label>
                 Person
-                <SelectControl name="memberId" required placeholder="Pick a person" options={unassignedMembers.map((member) => ({ value: member.id, label: member.displayName }))} />
+                <SelectControl
+                  name="memberId"
+                  required
+                  placeholder="Pick a person"
+                  options={unassignedMembers.map((member) => ({
+                    value: member.id,
+                    label: member.displayName,
+                  }))}
+                />
               </label>
             ) : (
-              <input type="hidden" name="memberId" value={contribution?.userId ?? ""} />
+              <input
+                type="hidden"
+                name="memberId"
+                value={contribution?.userId ?? ""}
+              />
             )}
-            {dialog === "contribution-add" && unassignedMembers.length === 0 && (
-              <p className="soft-warning">Everyone in the group already has a contribution.</p>
-            )}
+            {dialog === "contribution-add" &&
+              unassignedMembers.length === 0 && (
+                <p className="soft-warning">
+                  Everyone in the group already has a contribution.
+                </p>
+              )}
             <label>
               Amount to pay (PHP)
               <input
@@ -80,8 +101,13 @@ export default function ContributionDialogs({
               Payment status
               <SelectControl
                 value={contributionStatus}
-                onChange={(value) => setContributionStatus(value as "unmarked" | "marked_paid")}
-                options={[{ value: "unmarked", label: "Not marked paid" }, { value: "marked_paid", label: "Marked paid" }]}
+                onChange={(value) =>
+                  setContributionStatus(value as "unmarked" | "marked_paid")
+                }
+                options={[
+                  { value: "unmarked", label: "Not marked paid" },
+                  { value: "marked_paid", label: "Marked paid" },
+                ]}
               />
             </label>
             <label>
@@ -108,21 +134,41 @@ export default function ContributionDialogs({
               </div>
             )}
             {removeProof && (
-              <p className="soft-warning">The current proof photo will be removed when you save.</p>
+              <p className="soft-warning">
+                The current proof photo will be removed when you save.
+              </p>
             )}
-            <button className="button primary full" disabled={busy || (dialog === "contribution-add" && unassignedMembers.length === 0)}>
-              {busy ? "Saving…" : dialog === "contribution-add" ? "Add person" : "Save contribution"}
+            <button
+              className="button primary full"
+              disabled={
+                busy ||
+                (dialog === "contribution-add" &&
+                  unassignedMembers.length === 0)
+              }
+            >
+              {busy
+                ? "Saving…"
+                : dialog === "contribution-add"
+                  ? "Add person"
+                  : "Save contribution"}
             </button>
           </form>
         </>
       )}
       {dialog === "proof" && proofView && (
         <>
-          <span className="eyebrow">PAYMENT UPDATE · {proofView.name ?? "PROOF PHOTO"}</span>
+          <span className="eyebrow">
+            PAYMENT UPDATE · {proofView.name ?? "PROOF PHOTO"}
+          </span>
           <h2 id="event-dialog-title">Payment proof</h2>
-          <img className="proof-view" src={proofView.dataUrl} alt="Proof photo shared by a group member" />
+          <img
+            className="proof-view"
+            src={proofView.dataUrl}
+            alt="Proof photo shared by a group member"
+          />
           <p className="dialog-intro">
-            This photo was shared by a group member. TaraPlan does not verify payments.
+            This photo was shared by a group member. TaraPlan does not verify
+            payments.
           </p>
         </>
       )}

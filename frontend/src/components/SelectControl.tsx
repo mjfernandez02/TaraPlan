@@ -1,4 +1,11 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 
 export type SelectOption = { value: string; label: string };
@@ -33,7 +40,12 @@ export default function SelectControl({
   const [internalValue, setInternalValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: 240 });
+  const [position, setPosition] = useState({
+    top: 0,
+    left: 0,
+    width: 0,
+    maxHeight: 240,
+  });
   const selectedValue = value ?? internalValue;
   const selected = options.find((option) => option.value === selectedValue);
   const menuOptions = includePlaceholderOption
@@ -51,8 +63,13 @@ export default function SelectControl({
     const maxHeight = Math.max(96, Math.min(280, available - 12));
     const visibleHeight = Math.min(naturalHeight, maxHeight);
     setPosition({
-      top: openAbove ? Math.max(8, rect.top - visibleHeight - 6) : rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
+      top: openAbove
+        ? Math.max(8, rect.top - visibleHeight - 6)
+        : rect.bottom + 6,
+      left: Math.max(
+        8,
+        Math.min(rect.left, window.innerWidth - rect.width - 8),
+      ),
       width: rect.width,
       maxHeight,
     });
@@ -82,7 +99,10 @@ export default function SelectControl({
   }, [open, position.width, updatePosition]);
 
   useLayoutEffect(() => {
-    if (open) document.getElementById(`${id}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+    if (open)
+      document
+        .getElementById(`${id}-option-${activeIndex}`)
+        ?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, id, open]);
 
   function choose(option: SelectOption) {
@@ -97,10 +117,21 @@ export default function SelectControl({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!open) {
-        setActiveIndex(Math.max(0, menuOptions.findIndex((option) => option.value === selectedValue)));
+        setActiveIndex(
+          Math.max(
+            0,
+            menuOptions.findIndex((option) => option.value === selectedValue),
+          ),
+        );
         setOpen(true);
       } else {
-        setActiveIndex((index) => (index + (event.key === "ArrowDown" ? 1 : -1) + menuOptions.length) % menuOptions.length);
+        setActiveIndex(
+          (index) =>
+            (index +
+              (event.key === "ArrowDown" ? 1 : -1) +
+              menuOptions.length) %
+            menuOptions.length,
+        );
       }
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -134,7 +165,9 @@ export default function SelectControl({
         disabled={disabled || options.length === 0}
         onClick={() => {
           if (!open) {
-            const index = menuOptions.findIndex((option) => option.value === selectedValue);
+            const index = menuOptions.findIndex(
+              (option) => option.value === selectedValue,
+            );
             setActiveIndex(Math.max(index, 0));
           }
           setOpen((current) => !current);
@@ -142,7 +175,9 @@ export default function SelectControl({
         onKeyDown={onKeyDown}
       >
         <span>{selected?.label ?? placeholder}</span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3 6 5 5 5-5" />
+        </svg>
       </button>
       {(name || required) && (
         <select
@@ -155,35 +190,45 @@ export default function SelectControl({
           onChange={() => undefined}
         >
           <option value="">{placeholder}</option>
-          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </select>
       )}
-      {open && createPortal(
-        <div
-          ref={menu}
-          className="select-control-menu"
-          id={id}
-          role="listbox"
-          style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }}
-        >
-          {menuOptions.map((option, index) => (
-            <div
-              role="option"
-              tabIndex={-1}
-              id={`${id}-option-${index}`}
-              aria-selected={option.value === selectedValue}
-              className={`select-control-option ${index === activeIndex ? "active" : ""} ${option.value === selectedValue ? "selected" : ""}`}
-              key={option.value || `option-${index}`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(option)}
-            >
-              {option.label}
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={menu}
+            className="select-control-menu"
+            id={id}
+            role="listbox"
+            style={{
+              top: position.top,
+              left: position.left,
+              width: position.width,
+              maxHeight: position.maxHeight,
+            }}
+          >
+            {menuOptions.map((option, index) => (
+              <div
+                role="option"
+                tabIndex={-1}
+                id={`${id}-option-${index}`}
+                aria-selected={option.value === selectedValue}
+                className={`select-control-option ${index === activeIndex ? "active" : ""} ${option.value === selectedValue ? "selected" : ""}`}
+                key={option.value || `option-${index}`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(option)}
+              >
+                {option.label}
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -196,51 +196,51 @@ export default function App() {
           notify={app.setNotice}
         />
       ) : (
-      <div className="workspace-content">
-        {app.screen === "plans" && (
-          <PlansPage
-            heading={heading}
-            loading={app.loading}
-            plans={app.plans}
-            onNewPlan={() => app.navigate("/plans/new", "create")}
-            onOpenPlan={openPlan}
-          />
-        )}
-        {app.screen === "create" && (
-          <CreatePlanPage
-            heading={heading}
-            loading={app.loading}
-            onBack={() => app.navigate("/plans", "plans")}
-            onCreate={app.createPlan}
-          />
-        )}
-        {app.screen === "settings" && app.user && (
-          <Settings
-            user={app.user}
-            onUserChange={updateUser}
-            onDeleteAccount={deleteAccount}
-            onBack={() => app.navigate("/plans", "plans")}
-            notify={app.setNotice}
-            openDeleteOnLoad={window.location.search.includes("delete=1")}
-          />
-        )}
-        {app.screen === "plan" && app.activePlan && app.user && (
-          <PlanPage
-            plan={app.activePlan}
-            user={app.user}
-            loading={app.loading}
-            onBack={() => app.navigate("/plans", "plans")}
-            onInvite={app.copyInvite}
-            onSaveAvailability={app.saveAvailability}
-            onSuggestTime={app.suggestTime}
-            onPlanChange={updatePlan}
-            onOpenEvent={() =>
-              app.navigate(`/plans/${app.activePlan!.id}/event`, "event")
-            }
-            notify={app.setNotice}
-          />
-        )}
-      </div>
+        <div className="workspace-content">
+          {app.screen === "plans" && (
+            <PlansPage
+              heading={heading}
+              loading={app.loading}
+              plans={app.plans}
+              onNewPlan={() => app.navigate("/plans/new", "create")}
+              onOpenPlan={openPlan}
+            />
+          )}
+          {app.screen === "create" && (
+            <CreatePlanPage
+              heading={heading}
+              loading={app.loading}
+              onBack={() => app.navigate("/plans", "plans")}
+              onCreate={app.createPlan}
+            />
+          )}
+          {app.screen === "settings" && app.user && (
+            <Settings
+              user={app.user}
+              onUserChange={updateUser}
+              onDeleteAccount={deleteAccount}
+              onBack={() => app.navigate("/plans", "plans")}
+              notify={app.setNotice}
+              openDeleteOnLoad={window.location.search.includes("delete=1")}
+            />
+          )}
+          {app.screen === "plan" && app.activePlan && app.user && (
+            <PlanPage
+              plan={app.activePlan}
+              user={app.user}
+              loading={app.loading}
+              onBack={() => app.navigate("/plans", "plans")}
+              onInvite={app.copyInvite}
+              onSaveAvailability={app.saveAvailability}
+              onSuggestTime={app.suggestTime}
+              onPlanChange={updatePlan}
+              onOpenEvent={() =>
+                app.navigate(`/plans/${app.activePlan!.id}/event`, "event")
+              }
+              notify={app.setNotice}
+            />
+          )}
+        </div>
       )}
       {app.notice && (
         <div className="toast" role="status">

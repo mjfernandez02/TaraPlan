@@ -45,16 +45,42 @@ export default function DateCalendar({
   return (
     <div className="date-calendar">
       <div className="calendar-heading">
-        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button>
-        <strong>{new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(month)}</strong>
-        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button>
+        <button
+          type="button"
+          aria-label="Previous month"
+          onClick={() =>
+            setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
+          }
+        >
+          ‹
+        </button>
+        <strong>
+          {new Intl.DateTimeFormat("en", {
+            month: "long",
+            year: "numeric",
+          }).format(month)}
+        </strong>
+        <button
+          type="button"
+          aria-label="Next month"
+          onClick={() =>
+            setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
+          }
+        >
+          ›
+        </button>
       </div>
       <div className="calendar-grid" role="group" aria-label="Choose dates">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+          <span className="calendar-weekday" key={day}>
+            {day}
+          </span>
+        ))}
         {days.map((day) => {
           const key = toKey(day);
           const inMonth = day.getMonth() === month.getMonth();
-          const unavailable = minDate && key < minDate && !selected.includes(key);
+          const unavailable =
+            minDate && key < minDate && !selected.includes(key);
           const count = counts[key];
           return (
             <button

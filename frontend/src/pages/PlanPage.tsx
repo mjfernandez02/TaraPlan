@@ -5,7 +5,6 @@ import OptionVoting from "../OptionVoting";
 import type { Plan, User } from "../planTypes";
 import DateCalendar from "../components/DateCalendar";
 import InfoHint from "../components/InfoHint";
-import SelectControl from "../components/SelectControl";
 import { parseTimeInput } from "../timeUtils";
 
 const displayTime = (time: string) => {
@@ -92,7 +91,13 @@ export default function PlanPage({
           <div className="section-heading">
             <div>
               <span className="eyebrow">01 / FIND A DATE</span>
-              <h2>When can everyone make it? <InfoHint>Choose every future date and suggested time you’re free. You can update your votes before the deadline.</InfoHint></h2>
+              <h2>
+                When can everyone make it?{" "}
+                <InfoHint>
+                  Choose every future date and suggested time you’re free. You
+                  can update your votes before the deadline.
+                </InfoHint>
+              </h2>
             </div>
             <div className="poll-status">
               {plan.availabilityReplyCount} / {plan.joinedCount} replied
@@ -105,14 +110,19 @@ export default function PlanPage({
             <DateCalendar
               selected={plan.myAvailability ?? []}
               minDate={localDate()}
-              counts={Object.fromEntries(plan.availabilityCounts.map(({ date, count }) => [date, count]))}
+              counts={Object.fromEntries(
+                plan.availabilityCounts.map(({ date, count }) => [date, count]),
+              )}
               onChange={(dates) => onSaveAvailability(dates, selectedTimes)}
               disabled={loading}
             />
             <div className="time-vote-panel">
               <span className="eyebrow">VOTE ON A TIME</span>
               <h3>What time works for you?</h3>
-              <form className="time-suggest-form" onSubmit={submitTimeSuggestion}>
+              <form
+                className="time-suggest-form"
+                onSubmit={submitTimeSuggestion}
+              >
                 <label htmlFor="suggest-time">Suggest a time</label>
                 <div>
                   <input
@@ -125,33 +135,40 @@ export default function PlanPage({
                     onChange={(event) => setSuggestedTime(event.target.value)}
                     disabled={loading}
                   />
-                  <button className="button outline" disabled={loading || !parseTimeInput(suggestedTime)}>
+                  <button
+                    className="button outline"
+                    disabled={loading || !parseTimeInput(suggestedTime)}
+                  >
                     Suggest
                   </button>
                 </div>
               </form>
               {plan.timeSuggestions.length === 0 ? (
-                <p className="no-time-suggestions">No times yet. Be the first to suggest one.</p>
+                <p className="no-time-suggestions">
+                  No times yet. Be the first to suggest one.
+                </p>
               ) : (
-              <div className="time-vote-options">
-                {plan.timeSuggestions.map((value) => {
-                  const picked = selectedTimes.includes(value);
-                  const count = timeCounts[value] ?? 0;
-                  return (
-                    <button
-                      type="button"
-                      key={value}
-                      className={`time-vote-option ${picked ? "picked" : ""}`}
-                      aria-pressed={picked}
-                      disabled={loading}
-                      onClick={() => toggleTime(value)}
-                    >
-                      <span>{displayTime(value)}</span>
-                      <small>{count} {count === 1 ? "vote" : "votes"}</small>
-                    </button>
-                  );
-                })}
-              </div>
+                <div className="time-vote-options">
+                  {plan.timeSuggestions.map((value) => {
+                    const picked = selectedTimes.includes(value);
+                    const count = timeCounts[value] ?? 0;
+                    return (
+                      <button
+                        type="button"
+                        key={value}
+                        className={`time-vote-option ${picked ? "picked" : ""}`}
+                        aria-pressed={picked}
+                        disabled={loading}
+                        onClick={() => toggleTime(value)}
+                      >
+                        <span>{displayTime(value)}</span>
+                        <small>
+                          {count} {count === 1 ? "vote" : "votes"}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

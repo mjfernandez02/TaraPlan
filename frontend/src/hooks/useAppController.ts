@@ -252,7 +252,9 @@ export default function useAppController() {
       );
       setNotice("Time suggestion added. Vote for it if it works for you.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not suggest that time.");
+      setNotice(
+        error instanceof Error ? error.message : "Could not suggest that time.",
+      );
     } finally {
       setLoading(false);
     }
@@ -289,4 +291,3 @@ export default function useAppController() {
     loadInvite,
   };
 }
-

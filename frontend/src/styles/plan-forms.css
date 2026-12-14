@@ -157,7 +157,9 @@
   text-align: center;
   margin-bottom: 10px;
 }
-.calendar-heading strong { font-size: 12px; }
+.calendar-heading strong {
+  font-size: 12px;
+}
 .calendar-heading button {
   border: 0;
   border-radius: 7px;
@@ -197,11 +199,24 @@
   font-size: 11px;
   cursor: pointer;
 }
-.calendar-day:hover:not(:disabled) { border-color: #a9c8a9; }
-.calendar-day.selected { color: white; background: var(--green); }
-.calendar-day.outside-month { color: #aab3ad; }
-.calendar-day:disabled { opacity: .35; cursor: not-allowed; }
-.calendar-day small { font-size: 8px; line-height: 1; }
+.calendar-day:hover:not(:disabled) {
+  border-color: #a9c8a9;
+}
+.calendar-day.selected {
+  color: white;
+  background: var(--green);
+}
+.calendar-day.outside-month {
+  color: #aab3ad;
+}
+.calendar-day:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.calendar-day small {
+  font-size: 8px;
+  line-height: 1;
+}
 .calendar-help {
   display: block;
   margin: 9px 0 0;

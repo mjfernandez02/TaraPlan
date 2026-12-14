@@ -8,7 +8,14 @@ export default function DateModeFields() {
   return (
     <>
       <fieldset>
-        <legend>How should you choose the date? <InfoHint>Choose “Find a day that works” so everyone can vote for future dates, or choose “The date is already set” to enter one confirmed date.</InfoHint></legend>
+        <legend>
+          How should you choose the date?{" "}
+          <InfoHint>
+            Choose “Find a day that works” so everyone can vote for future
+            dates, or choose “The date is already set” to enter one confirmed
+            date.
+          </InfoHint>
+        </legend>
         <label className="choice">
           <input
             type="radio"

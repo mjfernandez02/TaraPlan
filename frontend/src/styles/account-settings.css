@@ -18,7 +18,9 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.dialog-card .dialog-actions { margin-top: 22px; }
+.dialog-card .dialog-actions {
+  margin-top: 22px;
+}
 .account-menu {
   position: absolute;
   z-index: 7;

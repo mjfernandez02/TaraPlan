@@ -18,7 +18,9 @@ export default function EventHero({
   onDelete,
 }: Props) {
   return (
-    <header className={`event-hero ${isOwner ? "event-owner" : "event-viewer"}`}>
+    <header
+      className={`event-hero ${isOwner ? "event-owner" : "event-viewer"}`}
+    >
       <div className="event-hero-copy">
         <span className="eyebrow">THE DAY IS SET</span>
         <h1>{plan.title}</h1>
@@ -33,7 +35,10 @@ export default function EventHero({
         )}
       </div>
 
-      <div className={`event-meta-grid ${!plan.eventTime && !plan.eventLocation ? "event-meta-single" : ""}`} aria-label="Event details">
+      <div
+        className={`event-meta-grid ${!plan.eventTime && !plan.eventLocation ? "event-meta-single" : ""}`}
+        aria-label="Event details"
+      >
         <div className="event-meta-item">
           <span className="event-detail-label">DATE</span>
           <strong>{eventDateText}</strong>

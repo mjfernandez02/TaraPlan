@@ -1,12 +1,6 @@
 /** Plan creation, invitations, and finalization endpoints. */
 import { app } from "../app.js";
-import {
-  plans,
-  validDate,
-  publicPlan,
-  bodyOf,
-  getUser,
-} from "../domain.js";
+import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
 
@@ -207,9 +201,13 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     return reply.code(400).send({ error: "Choose a date from this plan." });
   if (
     plan.dateMode === "poll" &&
-    ![...plan.availability.values()].some((dates) => dates.has(body.date as string))
+    ![...plan.availability.values()].some((dates) =>
+      dates.has(body.date as string),
+    )
   )
-    return reply.code(400).send({ error: "Choose a date that received a vote." });
+    return reply
+      .code(400)
+      .send({ error: "Choose a date that received a vote." });
   const optionId = typeof body.optionId === "string" ? body.optionId : "";
   const option = plan.options.find((item) => item.id === optionId);
   if (!option)
@@ -220,7 +218,9 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     (vote) => vote === optionId,
   ).length;
   if (!ideaVoteCount)
-    return reply.code(400).send({ error: "Choose a plan idea that received a vote." });
+    return reply
+      .code(400)
+      .send({ error: "Choose a plan idea that received a vote." });
   const eventTime =
     typeof body.eventTime === "string" ? body.eventTime.trim() : "";
   const eventLocation =
@@ -234,11 +234,11 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     if (!votedTime || !plan.timeSuggestions.includes(votedTime))
       return reply.code(400).send({ error: "Choose a suggested time." });
     if (
-      ![...plan.timeAvailability.values()].some((times) =>
-        times.has(votedTime),
-      )
+      ![...plan.timeAvailability.values()].some((times) => times.has(votedTime))
     )
-      return reply.code(400).send({ error: "Choose a time that received a vote." });
+      return reply
+        .code(400)
+        .send({ error: "Choose a time that received a vote." });
   }
   if (eventLocation.length > 160)
     return reply

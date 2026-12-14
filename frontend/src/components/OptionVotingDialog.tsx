@@ -99,7 +99,9 @@ export default function OptionVotingDialog({
                 </span>
                 <h2 id="option-dialog-title">
                   {dialog === "add" ? "Add a plan idea" : "Edit plan idea"}
-                  <InfoHint>Share enough detail to help the group make a choice.</InfoHint>
+                  <InfoHint>
+                    Share enough detail to help the group make a choice.
+                  </InfoHint>
                 </h2>
                 <form className="option-form" onSubmit={saveOption}>
                   <label>

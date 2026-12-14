@@ -53,7 +53,10 @@ export default function InvitationPage({
             {plan.dateMode === "poll" && (
               <div className="invite-date-list">
                 <span className="eyebrow">OPEN DATE POLL</span>
-                <p>After joining, choose any future dates that work for you on the shared calendar.</p>
+                <p>
+                  After joining, choose any future dates that work for you on
+                  the shared calendar.
+                </p>
               </div>
             )}
             {plan.options.length > 0 && (

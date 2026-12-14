@@ -1,9 +1,18 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 
 type Props = { children: ReactNode; label?: string };
 
-export default function InfoHint({ children, label = "More information" }: Props) {
+export default function InfoHint({
+  children,
+  label = "More information",
+}: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -13,10 +22,16 @@ export default function InfoHint({ children, label = "More information" }: Props
     const rect = button.current?.getBoundingClientRect();
     if (!rect) return;
     const width = Math.min(320, window.innerWidth - 32);
-    const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
+    const left = Math.max(
+      16,
+      Math.min(rect.left, window.innerWidth - width - 16),
+    );
     const below = window.innerHeight - rect.bottom;
     const height = popover.current?.offsetHeight ?? 120;
-    const top = below > height + 16 ? rect.bottom + 8 : Math.max(12, rect.top - height - 8);
+    const top =
+      below > height + 16
+        ? rect.bottom + 8
+        : Math.max(12, rect.top - height - 8);
     setPosition({ top, left, width });
   }, []);
 
@@ -26,7 +41,10 @@ export default function InfoHint({ children, label = "More information" }: Props
     const reposition = () => placePopover();
     const closeOutside = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!button.current?.contains(target) && !popover.current?.contains(target))
+      if (
+        !button.current?.contains(target) &&
+        !popover.current?.contains(target)
+      )
         setOpen(false);
     };
     const closeEscape = (event: KeyboardEvent) => {
@@ -60,17 +78,22 @@ export default function InfoHint({ children, label = "More information" }: Props
       >
         ?
       </button>
-      {open && createPortal(
-        <div
-          ref={popover}
-          className="info-hint-popover"
-          role="note"
-          style={{ top: position.top, left: position.left, width: position.width }}
-        >
-          {children}
-        </div>,
-        document.body,
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={popover}
+            className="info-hint-popover"
+            role="note"
+            style={{
+              top: position.top,
+              left: position.left,
+              width: position.width,
+            }}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }

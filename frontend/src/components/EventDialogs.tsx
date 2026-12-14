@@ -150,10 +150,34 @@ export default function EventDialogs(props: Props) {
                 </div>
               </>
             )}
-            <NeedCostDialogs dialog={dialog === "need-add" || dialog === "need-edit" || dialog === "need-delete" || dialog === "cost-add" || dialog === "cost-edit" || dialog === "cost-delete" ? dialog : null} setDialog={setDialog} busy={busy} plan={plan} need={need} cost={cost} saveNeed={saveNeed} deleteNeed={deleteNeed} saveCost={saveCost} deleteCost={deleteCost} />
+            <NeedCostDialogs
+              dialog={
+                dialog === "need-add" ||
+                dialog === "need-edit" ||
+                dialog === "need-delete" ||
+                dialog === "cost-add" ||
+                dialog === "cost-edit" ||
+                dialog === "cost-delete"
+                  ? dialog
+                  : null
+              }
+              setDialog={setDialog}
+              busy={busy}
+              plan={plan}
+              need={need}
+              cost={cost}
+              saveNeed={saveNeed}
+              deleteNeed={deleteNeed}
+              saveCost={saveCost}
+              deleteCost={deleteCost}
+            />
             <ContributionDialogs
               dialog={
-              dialog === "payment" || dialog === "contribution-add" || dialog === "proof" ? dialog : null
+                dialog === "payment" ||
+                dialog === "contribution-add" ||
+                dialog === "proof"
+                  ? dialog
+                  : null
               }
               contribution={contribution}
               contributionStatus={contributionStatus}

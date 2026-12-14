@@ -1,24 +1,75 @@
 import type { ChangeEvent, FormEvent } from "react";
-import type { Plan, User } from "../planTypes";
+import type { Contribution, Plan, User } from "../planTypes";
 
-type Dialog = "event" | "event-delete" | "need-add" | "need-edit" | "need-delete" | "cost-add" | "cost-edit" | "cost-delete" | "contribution-add" | "payment" | "proof" | null;
-type Props = { plan: Plan; user: User; notify: (message: string) => void; onPlanChange: (plan: Plan) => void; setDialog: (dialog: Dialog) => void; contributionStatus: "unmarked" | "marked_paid"; proofFile: File | null; setProofFile: (file: File | null) => void; removeProof: boolean; setRemoveProof: (remove: boolean) => void; setPreviewUrl: (url: string) => void; setProofView: (value: { dataUrl: string; name?: string } | null) => void; setBusy: (busy: boolean) => void };
+type Dialog =
+  | "event"
+  | "event-delete"
+  | "need-add"
+  | "need-edit"
+  | "need-delete"
+  | "cost-add"
+  | "cost-edit"
+  | "cost-delete"
+  | "contribution-add"
+  | "payment"
+  | "proof"
+  | null;
+type Props = {
+  plan: Plan;
+  user: User;
+  notify: (message: string) => void;
+  onPlanChange: (plan: Plan) => void;
+  setDialog: (dialog: Dialog) => void;
+  contributionStatus: "unmarked" | "marked_paid";
+  proofFile: File | null;
+  setProofFile: (file: File | null) => void;
+  removeProof: boolean;
+  setRemoveProof: (remove: boolean) => void;
+  setPreviewUrl: (url: string) => void;
+  setProofView: (value: { dataUrl: string; name?: string } | null) => void;
+  setBusy: (busy: boolean) => void;
+};
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 async function send<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(`${API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error ?? "Could not save this update. Please try again.");
+  if (!response.ok)
+    throw new Error(
+      data.error ?? "Could not save this update. Please try again.",
+    );
   return data as T;
 }
 function toDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the selected photo."));
-    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Could not read the selected photo."));
+    reader.onerror = () =>
+      reject(new Error("Could not read the selected photo."));
     reader.readAsDataURL(file);
   });
 }
-export default function useContributionActions({ plan, user, notify, onPlanChange, setDialog, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy }: Props) {
+export default function useContributionActions({
+  plan,
+  user,
+  notify,
+  onPlanChange,
+  setDialog,
+  contributionStatus,
+  proofFile,
+  setProofFile,
+  removeProof,
+  setRemoveProof,
+  setPreviewUrl,
+  setProofView,
+  setBusy,
+}: Props) {
   function applyPlan(result: { plan: Plan }, message: string) {
     onPlanChange(result.plan);
     setDialog(null);
@@ -109,4 +160,3 @@ export default function useContributionActions({ plan, user, notify, onPlanChang
 
   return { chooseProof, saveContribution, viewProof };
 }
-

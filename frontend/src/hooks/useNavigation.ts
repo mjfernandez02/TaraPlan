@@ -1,7 +1,9 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Screen } from "../appTypes";
 
-export default function useNavigation(setScreen: Dispatch<SetStateAction<Screen>>) {
+export default function useNavigation(
+  setScreen: Dispatch<SetStateAction<Screen>>,
+) {
   return (path: string, next: Screen) => {
     window.history.pushState({}, "", path);
     setScreen(next);

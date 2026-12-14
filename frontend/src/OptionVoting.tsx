@@ -147,7 +147,14 @@ export default function OptionVoting({
         <div className="section-heading">
           <div>
             <span className="eyebrow">02 / PICK THE SHAPE</span>
-              <h2>Which plan feels right? <InfoHint>Choose the idea you like best. You can change your vote while voting is open. Add a destination, activity, or simple idea for the group to consider.</InfoHint></h2>
+            <h2>
+              Which plan feels right?{" "}
+              <InfoHint>
+                Choose the idea you like best. You can change your vote while
+                voting is open. Add a destination, activity, or simple idea for
+                the group to consider.
+              </InfoHint>
+            </h2>
           </div>
           <div className={`poll-status ${closed ? "poll-closed" : ""}`}>
             {closed
@@ -163,83 +170,95 @@ export default function OptionVoting({
           </div>
         </div>
         {plan.options.length ? (
-          <div
-            className={`option-grid ${plan.options.length > 2 ? "option-grid-scroll" : ""}`}
-            role="region"
-            aria-label={plan.options.length > 2 ? "Plan ideas. Scroll to see two ideas at a time." : "Plan ideas"}
-            tabIndex={plan.options.length > 2 ? 0 : undefined}
-          >
-            {plan.options.map((option) => (
-              <article
-                className={`option-card ${option.myVote ? "option-picked" : ""} ${highestVotes > 0 && option.voteCount === highestVotes ? "option-top" : ""}`}
-                key={option.id}
-              >
-                <div className="option-card-head">
-                  <span className="eyebrow">PLAN IDEA</span>
-                  <button
-                    className="details-button"
-                    aria-label={`Details for ${option.title}`}
-                    title="See location, estimate, and description"
-                    onClick={() => open("details", option)}
-                  >
-                    <span aria-hidden="true">i</span>
-                    <span>Details</span>
-                  </button>
-                </div>
-                <h3>{option.title}</h3>
-                {option.description && (
-                  <div className="option-description">
-                    <span className="option-info-label">ABOUT THIS IDEA</span>
-                    <p className="option-summary">{option.description}</p>
-                  </div>
-                )}
-                <div
-                  className="option-meta option-info-grid"
-                  role="group"
-                  aria-label={[
-                    option.location ? `Location: ${option.location}` : "",
-                    option.estimatedCostPerPerson !== undefined
-                      ? `Estimated cost per person: ${money(option.estimatedCostPerPerson)}`
-                      : "",
-                  ].filter(Boolean).join(". ") || undefined}
+          <>
+            <div
+              className={`option-grid ${plan.options.length > 2 ? "option-grid-scroll" : ""}`}
+              role="region"
+              aria-label={
+                plan.options.length > 2
+                  ? "Plan ideas. Scroll to see two ideas at a time."
+                  : "Plan ideas"
+              }
+              tabIndex={plan.options.length > 2 ? 0 : undefined}
+            >
+              {plan.options.map((option) => (
+                <article
+                  className={`option-card ${option.myVote ? "option-picked" : ""} ${highestVotes > 0 && option.voteCount === highestVotes ? "option-top" : ""}`}
+                  key={option.id}
                 >
-                  {option.location && <span>⌖ {option.location}</span>}
-                  {option.estimatedCostPerPerson !== undefined && (
-                    <strong>
-                      {money(option.estimatedCostPerPerson)}{" "}
-                      <small>per person</small>
-                    </strong>
+                  <div className="option-card-head">
+                    <span className="eyebrow">PLAN IDEA</span>
+                    <button
+                      className="details-button"
+                      aria-label={`Details for ${option.title}`}
+                      title="See location, estimate, and description"
+                      onClick={() => open("details", option)}
+                    >
+                      <span aria-hidden="true">i</span>
+                      <span>Details</span>
+                    </button>
+                  </div>
+                  <h3>{option.title}</h3>
+                  {option.description && (
+                    <div className="option-description">
+                      <span className="option-info-label">ABOUT THIS IDEA</span>
+                      <p className="option-summary">{option.description}</p>
+                    </div>
                   )}
-                </div>
-                <div className="option-card-footer">
-                  <span className="vote-total">
-                    <span className="vote-dot">
-                      {option.voteCount ? "✓" : "•"}
-                    </span>
-                    {option.voteCount}{" "}
-                    {option.voteCount === 1 ? "vote" : "votes"}
-                  </span>
-                  <button
-                    className={`button ${option.myVote ? "vote-selected" : "outline"}`}
-                    disabled={closed || busy}
-                    onClick={() => void vote(option)}
+                  <div
+                    className="option-meta option-info-grid"
+                    role="group"
+                    aria-label={
+                      [
+                        option.location ? `Location: ${option.location}` : "",
+                        option.estimatedCostPerPerson !== undefined
+                          ? `Estimated cost per person: ${money(option.estimatedCostPerPerson)}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(". ") || undefined
+                    }
                   >
-                    {closed
-                      ? "Voting closed"
-                      : option.myVote
-                        ? "Your choice"
-                        : plan.options.some((item) => item.myVote)
-                          ? "Change vote"
-                          : "Vote for this"}{" "}
-                    {option.myVote && <span>✓</span>}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-          {plan.options.length > 2 && (
-            <p className="option-scroll-hint">Scroll to explore all ideas · two shown at a time</p>
-          )}
+                    {option.location && <span>⌖ {option.location}</span>}
+                    {option.estimatedCostPerPerson !== undefined && (
+                      <strong>
+                        {money(option.estimatedCostPerPerson)}{" "}
+                        <small>per person</small>
+                      </strong>
+                    )}
+                  </div>
+                  <div className="option-card-footer">
+                    <span className="vote-total">
+                      <span className="vote-dot">
+                        {option.voteCount ? "✓" : "•"}
+                      </span>
+                      {option.voteCount}{" "}
+                      {option.voteCount === 1 ? "vote" : "votes"}
+                    </span>
+                    <button
+                      className={`button ${option.myVote ? "vote-selected" : "outline"}`}
+                      disabled={closed || busy}
+                      onClick={() => void vote(option)}
+                    >
+                      {closed
+                        ? "Voting closed"
+                        : option.myVote
+                          ? "Your choice"
+                          : plan.options.some((item) => item.myVote)
+                            ? "Change vote"
+                            : "Vote for this"}{" "}
+                      {option.myVote && <span>✓</span>}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {plan.options.length > 2 && (
+              <p className="option-scroll-hint">
+                Scroll to explore all ideas · two shown at a time
+              </p>
+            )}
+          </>
         ) : (
           <div className="option-empty">
             <span>✳</span>

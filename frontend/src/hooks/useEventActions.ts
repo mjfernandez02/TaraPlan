@@ -259,7 +259,21 @@ export default function useEventActions({
     }
   }
 
-  const contributionActions = useContributionActions({ plan, user, notify, onPlanChange, setDialog, contributionStatus, proofFile, setProofFile, removeProof, setRemoveProof, setPreviewUrl, setProofView, setBusy });
+  const contributionActions = useContributionActions({
+    plan,
+    user,
+    notify,
+    onPlanChange,
+    setDialog,
+    contributionStatus,
+    proofFile,
+    setProofFile,
+    removeProof,
+    setRemoveProof,
+    setPreviewUrl,
+    setProofView,
+    setBusy,
+  });
 
   return {
     openNeed,
@@ -275,4 +289,3 @@ export default function useEventActions({
     ...contributionActions,
   };
 }
-

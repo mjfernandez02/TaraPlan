@@ -1,9 +1,26 @@
 /* A shared, readable type scale and compact contextual help. */
-:root { font-size: 15px; }
-.eyebrow { font-size: 11px; }
-.button, button, input, select, textarea { font-size: 14px; }
-label, legend { font-size: 14px; }
-input, select, textarea { font-size: 14px !important; }
+:root {
+  font-size: 15px;
+}
+.eyebrow {
+  font-size: 11px;
+}
+.button,
+button,
+input,
+select,
+textarea {
+  font-size: 14px;
+}
+label,
+legend {
+  font-size: 14px;
+}
+input,
+select,
+textarea {
+  font-size: 14px !important;
+}
 select {
   appearance: none;
   min-height: 46px;
@@ -16,9 +33,15 @@ select {
   background-repeat: no-repeat;
   background-position: right 14px center;
   cursor: pointer;
-  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
 }
-select:hover { border-color: #b8cbbd !important; background-color: #fff; }
+select:hover {
+  border-color: #b8cbbd !important;
+  background-color: #fff;
+}
 select:focus-visible,
 input:not([type="file"]):focus-visible,
 textarea:focus-visible {
@@ -26,13 +49,25 @@ textarea:focus-visible {
   border-color: #78a48e !important;
   box-shadow: 0 0 0 3px #32685d1c;
 }
-select:disabled, input:disabled, textarea:disabled {
-  opacity: .62;
+select:disabled,
+input:disabled,
+textarea:disabled {
+  opacity: 0.62;
   cursor: not-allowed;
 }
-select option { color: var(--ink); background: white; }
-.select-control { position: relative; width: 100%; min-width: 0; }
-.time-suggest-form > div > .select-control { flex: 1; min-width: 0; }
+select option {
+  color: var(--ink);
+  background: white;
+}
+.select-control {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.time-suggest-form > div > .select-control {
+  flex: 1;
+  min-width: 0;
+}
 .select-control-proxy {
   position: absolute !important;
   width: 1px !important;
@@ -58,17 +93,30 @@ select option { color: var(--ink); background: white; }
   justify-content: space-between;
   gap: 12px;
   text-align: left;
-  font: 500 14px/1.4 "DM Sans", sans-serif;
-  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  font:
+    500 14px/1.4 "DM Sans",
+    sans-serif;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
 }
-.select-control-trigger:hover { border-color: #b8cbbd; background: white; }
+.select-control-trigger:hover {
+  border-color: #b8cbbd;
+  background: white;
+}
 .select-control-trigger:focus-visible {
   outline: 0;
   border-color: #78a48e;
   box-shadow: 0 0 0 3px #32685d1c;
 }
-.select-control-trigger:disabled { opacity: .62; cursor: not-allowed; }
-.select-control-trigger.select-placeholder { color: #7b8983; }
+.select-control-trigger:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.select-control-trigger.select-placeholder {
+  color: #7b8983;
+}
 .select-control-trigger svg {
   width: 16px;
   height: 16px;
@@ -78,9 +126,11 @@ select option { color: var(--ink); background: white; }
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform .16s ease;
+  transition: transform 0.16s ease;
 }
-.select-control-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.select-control-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .select-control-menu {
   position: fixed;
   z-index: 1100;
@@ -90,7 +140,9 @@ select option { color: var(--ink); background: white; }
   border-radius: 11px;
   background: #fff;
   box-shadow: 0 14px 36px #203b3626;
-  font: 400 14px/1.4 "DM Sans", sans-serif;
+  font:
+    400 14px/1.4 "DM Sans",
+    sans-serif;
 }
 .select-control-option {
   display: block;
@@ -105,9 +157,16 @@ select option { color: var(--ink); background: white; }
   cursor: pointer;
 }
 .select-control-option:hover,
-.select-control-option.active { background: #f1f6ed; }
-.select-control-option.selected { color: var(--green); font-weight: 700; }
-.select-control-option.selected.active { background: #e9f2df; }
+.select-control-option.active {
+  background: #f1f6ed;
+}
+.select-control-option.selected {
+  color: var(--green);
+  font-weight: 700;
+}
+.select-control-option.selected.active {
+  background: #e9f2df;
+}
 input[type="file"] {
   width: 100%;
   height: auto !important;
@@ -128,15 +187,20 @@ input[type="file"]::file-selector-button {
   border-radius: 7px;
   background: #fff;
   color: var(--green);
-  font: 600 13px "DM Sans", sans-serif;
+  font:
+    600 13px "DM Sans",
+    sans-serif;
   cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
 }
 input[type="file"]::file-selector-button:hover {
   border-color: #b8cbbd;
   background: #f2f7ef;
 }
-input[type="time"], input[type="date"] {
+input[type="time"],
+input[type="date"] {
   min-height: 46px;
   padding: 0 13px !important;
   border: 1px solid #dce5dc !important;
@@ -149,18 +213,52 @@ input[aria-invalid="true"] {
   border-color: #cc806b !important;
   box-shadow: 0 0 0 3px #cc806b1c;
 }
-.section-copy, .field-help, .calendar-help, .dialog-intro,
-.dialog-description, .finalize-field-help, .muted { font-size: 13px; }
-.section-copy { line-height: 1.55; }
-.event-empty span, .cost-table-head, .contribution-heading,
-.progress-copy, .contribution-row small { font-size: 11px; }
-.calendar-weekday, .calendar-heading strong, .poll-status,
-.option-card .eyebrow, .invite-facts > div > span { font-size: 12px; }
-.calendar-day small, .calendar-help, .date-calendar .info-hint,
-.time-vote-option small { font-size: 12px; }
-.cost-row, .contribution-row { font-size: 13px; }
-.cost-row > strong, .cost-row > b, .contribution-row > strong { font-size: 14px; }
-.status-pill, .vote-total, .option-meta { font-size: 12px; }
+.section-copy,
+.field-help,
+.calendar-help,
+.dialog-intro,
+.dialog-description,
+.finalize-field-help,
+.muted {
+  font-size: 13px;
+}
+.section-copy {
+  line-height: 1.55;
+}
+.event-empty span,
+.cost-table-head,
+.contribution-heading,
+.progress-copy,
+.contribution-row small {
+  font-size: 11px;
+}
+.calendar-weekday,
+.calendar-heading strong,
+.poll-status,
+.option-card .eyebrow,
+.invite-facts > div > span {
+  font-size: 12px;
+}
+.calendar-day small,
+.calendar-help,
+.date-calendar .info-hint,
+.time-vote-option small {
+  font-size: 12px;
+}
+.cost-row,
+.contribution-row {
+  font-size: 13px;
+}
+.cost-row > strong,
+.cost-row > b,
+.contribution-row > strong {
+  font-size: 14px;
+}
+.status-pill,
+.vote-total,
+.option-meta {
+  font-size: 12px;
+}
 .info-hint {
   display: inline-block;
   position: relative;
@@ -198,53 +296,160 @@ input[aria-invalid="true"] {
   font-weight: 400;
   line-height: 1.5;
 }
-.info-hint-trigger:hover { background: #f2f7ef; border-color: #a9c8a9; }
-.choice small { display: none; }
-.choice strong { font-size: 14px; }
-.section-heading h2, .event-section-heading h2 { line-height: 1.15; }
+.info-hint-trigger:hover {
+  background: #f2f7ef;
+  border-color: #a9c8a9;
+}
+.choice small {
+  display: none;
+}
+.choice strong {
+  font-size: 14px;
+}
+.section-heading h2,
+.event-section-heading h2 {
+  line-height: 1.15;
+}
 .section-heading h2 .info-hint,
 .event-section-heading h2 .info-hint,
 .finalize-card h2 .info-hint,
-legend .info-hint { font-family: "DM Sans", sans-serif; }
+legend .info-hint {
+  font-family: "DM Sans", sans-serif;
+}
 
 /* Keep supporting text readable and consistent across every screen. */
-body { font-size: 15px; }
-small { font-size: 12px !important; }
-.eyebrow { font-size: 12px !important; }
-label, legend,
-.plan-form label, .auth-card label, .option-form label,
-.finalize-fields > label { font-size: 14px !important; }
-.optional, .required-tag { font-size: 12px !important; }
-.button, button { font-size: 14px; }
-.back, .time-suggest-form label { font-size: 14px !important; }
-.form-intro > p, .form-aside p, .page-title p,
-.plan-card p, .empty-panel p, .option-empty p,
-.fixed-date-card p, .event-row-main p { font-size: 14px !important; }
-.section-copy, .field-help, .calendar-help, .dialog-intro,
-.dialog-description, .finalize-field-help, .muted,
-.plan-head p, .invite-note, .invite-by, .invite-help,
-.auth-card > p, .option-summary, .option-closed-note,
-.time-vote-panel > p, .finalize-bottom > span { font-size: 13px !important; }
-.form-aside strong { font-size: 14px; }
-.plan-card-bottom, .hero-note, .note-bottom > span:nth-child(2),
-.invite-date-list > div, .accepted div, .toast { font-size: 12px !important; }
-.note-tag, .note-foot, .note-bottom small, .landing-bottom,
-.invite-facts span, .invite-date-list > div span,
-.accepted small, .auth-card small, .event-detail-label,
-.cost-table-head, .contribution-heading { font-size: 12px !important; }
-.plan-card-bottom b { font-size: 15px; }
-.calendar-weekday, .calendar-heading strong,
-.poll-status, .deadline-pill, .details-button,
-.option-meta, .vote-total, .status-pill { font-size: 13px !important; }
-.calendar-day { font-size: 14px !important; }
-.time-vote-option { font-size: 14px !important; }
-.time-vote-option small { font-size: 12px !important; }
-.option-card-head .eyebrow { font-size: 12px !important; }
-.event-meta-item strong, .cost-row, .contribution-row { font-size: 14px !important; }
-.event-row-main > strong, .cost-row > strong,
-.cost-row > b, .contribution-row > strong { font-size: 15px !important; }
-.progress-copy, .budget-summary p, .budget-note,
-.event-empty span, .contribution-row small { font-size: 12px !important; }
-.invite-facts strong, .invite-option strong,
-.invite-option > b, .detail-rows strong { font-size: 14px !important; }
-.dialog-description, .dialog-intro, .info-hint-popover { line-height: 1.55; }
+body {
+  font-size: 15px;
+}
+small {
+  font-size: 12px !important;
+}
+.eyebrow {
+  font-size: 12px !important;
+}
+label,
+legend,
+.plan-form label,
+.auth-card label,
+.option-form label,
+.finalize-fields > label {
+  font-size: 14px !important;
+}
+.optional,
+.required-tag {
+  font-size: 12px !important;
+}
+.button,
+button {
+  font-size: 14px;
+}
+.back,
+.time-suggest-form label {
+  font-size: 14px !important;
+}
+.form-intro > p,
+.form-aside p,
+.page-title p,
+.plan-card p,
+.empty-panel p,
+.option-empty p,
+.fixed-date-card p,
+.event-row-main p {
+  font-size: 14px !important;
+}
+.section-copy,
+.field-help,
+.calendar-help,
+.dialog-intro,
+.dialog-description,
+.finalize-field-help,
+.muted,
+.plan-head p,
+.invite-note,
+.invite-by,
+.invite-help,
+.auth-card > p,
+.option-summary,
+.option-closed-note,
+.time-vote-panel > p,
+.finalize-bottom > span {
+  font-size: 13px !important;
+}
+.form-aside strong {
+  font-size: 14px;
+}
+.plan-card-bottom,
+.hero-note,
+.note-bottom > span:nth-child(2),
+.invite-date-list > div,
+.accepted div,
+.toast {
+  font-size: 12px !important;
+}
+.note-tag,
+.note-foot,
+.note-bottom small,
+.landing-bottom,
+.invite-facts span,
+.invite-date-list > div span,
+.accepted small,
+.auth-card small,
+.event-detail-label,
+.cost-table-head,
+.contribution-heading {
+  font-size: 12px !important;
+}
+.plan-card-bottom b {
+  font-size: 15px;
+}
+.calendar-weekday,
+.calendar-heading strong,
+.poll-status,
+.deadline-pill,
+.details-button,
+.option-meta,
+.vote-total,
+.status-pill {
+  font-size: 13px !important;
+}
+.calendar-day {
+  font-size: 14px !important;
+}
+.time-vote-option {
+  font-size: 14px !important;
+}
+.time-vote-option small {
+  font-size: 12px !important;
+}
+.option-card-head .eyebrow {
+  font-size: 12px !important;
+}
+.event-meta-item strong,
+.cost-row,
+.contribution-row {
+  font-size: 14px !important;
+}
+.event-row-main > strong,
+.cost-row > strong,
+.cost-row > b,
+.contribution-row > strong {
+  font-size: 15px !important;
+}
+.progress-copy,
+.budget-summary p,
+.budget-note,
+.event-empty span,
+.contribution-row small {
+  font-size: 12px !important;
+}
+.invite-facts strong,
+.invite-option strong,
+.invite-option > b,
+.detail-rows strong {
+  font-size: 14px !important;
+}
+.dialog-description,
+.dialog-intro,
+.info-hint-popover {
+  line-height: 1.55;
+}

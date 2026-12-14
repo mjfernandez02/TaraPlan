@@ -143,14 +143,27 @@ export default function EventDetails({
               downloadEventPdf(plan);
               notify("Event details downloaded to your device.");
             } catch {
-              notify("Could not create the event details PDF. Please try again.");
+              notify(
+                "Could not create the event details PDF. Please try again.",
+              );
             }
           }}
         >
           Download event details
         </button>
       </div>
-      <EventHero plan={plan} selectedOption={selectedOption} eventDateText={eventDateText} isOwner={plan.ownerId === user.id} onEdit={() => { setEventTime(plan.eventTime ?? ""); setEventLocation(plan.eventLocation ?? ""); setDialog("event"); }} onDelete={() => setDialog("event-delete")} />
+      <EventHero
+        plan={plan}
+        selectedOption={selectedOption}
+        eventDateText={eventDateText}
+        isOwner={plan.ownerId === user.id}
+        onEdit={() => {
+          setEventTime(plan.eventTime ?? "");
+          setEventLocation(plan.eventLocation ?? "");
+          setDialog("event");
+        }}
+        onDelete={() => setDialog("event-delete")}
+      />
 
       <EventSections
         plan={plan}
@@ -226,10 +239,14 @@ function TimePicker({
               setHour(value);
               onChange(`${value}:${minute} ${period}`);
             }}
-            options={Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0")).map((item) => ({ value: item, label: item }))}
+            options={Array.from({ length: 12 }, (_, index) =>
+              String(index + 1).padStart(2, "0"),
+            ).map((item) => ({ value: item, label: item }))}
           />
         </label>
-        <span className="time-separator" aria-hidden="true">:</span>
+        <span className="time-separator" aria-hidden="true">
+          :
+        </span>
         <label>
           Minute
           <SelectControl
@@ -238,7 +255,10 @@ function TimePicker({
               setMinute(value);
               onChange(`${hour}:${value} ${period}`);
             }}
-            options={["00", "15", "30", "45"].map((item) => ({ value: item, label: item }))}
+            options={["00", "15", "30", "45"].map((item) => ({
+              value: item,
+              label: item,
+            }))}
           />
         </label>
         <div className="period-field">
