@@ -206,3 +206,45 @@ input[aria-invalid="true"] {
 .event-section-heading h2 .info-hint,
 .finalize-card h2 .info-hint,
 legend .info-hint { font-family: "DM Sans", sans-serif; }
+
+/* Keep supporting text readable and consistent across every screen. */
+body { font-size: 15px; }
+small { font-size: 12px !important; }
+.eyebrow { font-size: 12px !important; }
+label, legend,
+.plan-form label, .auth-card label, .option-form label,
+.finalize-fields > label { font-size: 14px !important; }
+.optional, .required-tag { font-size: 12px !important; }
+.button, button { font-size: 14px; }
+.back, .time-suggest-form label { font-size: 14px !important; }
+.form-intro > p, .form-aside p, .page-title p,
+.plan-card p, .empty-panel p, .option-empty p,
+.fixed-date-card p, .event-row-main p { font-size: 14px !important; }
+.section-copy, .field-help, .calendar-help, .dialog-intro,
+.dialog-description, .finalize-field-help, .muted,
+.plan-head p, .invite-note, .invite-by, .invite-help,
+.auth-card > p, .option-summary, .option-closed-note,
+.time-vote-panel > p, .finalize-bottom > span { font-size: 13px !important; }
+.form-aside strong { font-size: 14px; }
+.plan-card-bottom, .hero-note, .note-bottom > span:nth-child(2),
+.invite-date-list > div, .accepted div, .toast { font-size: 12px !important; }
+.note-tag, .note-foot, .note-bottom small, .landing-bottom,
+.invite-facts span, .invite-date-list > div span,
+.accepted small, .auth-card small, .event-detail-label,
+.cost-table-head, .contribution-heading { font-size: 12px !important; }
+.plan-card-bottom b { font-size: 15px; }
+.calendar-weekday, .calendar-heading strong,
+.poll-status, .deadline-pill, .details-button,
+.option-meta, .vote-total, .status-pill { font-size: 13px !important; }
+.calendar-day { font-size: 14px !important; }
+.time-vote-option { font-size: 14px !important; }
+.time-vote-option small { font-size: 12px !important; }
+.option-card-head .eyebrow { font-size: 12px !important; }
+.event-meta-item strong, .cost-row, .contribution-row { font-size: 14px !important; }
+.event-row-main > strong, .cost-row > strong,
+.cost-row > b, .contribution-row > strong { font-size: 15px !important; }
+.progress-copy, .budget-summary p, .budget-note,
+.event-empty span, .contribution-row small { font-size: 12px !important; }
+.invite-facts strong, .invite-option strong,
+.invite-option > b, .detail-rows strong { font-size: 14px !important; }
+.dialog-description, .dialog-intro, .info-hint-popover { line-height: 1.55; }
