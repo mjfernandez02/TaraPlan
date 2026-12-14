@@ -13,11 +13,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 function eventTimeValue(value: string) {
   const match = /^(0?[1-9]|1[0-2]):([0-5][0-9]) (AM|PM)$/i.exec(value);
   if (!match) return undefined;
-  let hour = Number(match[1]);
-  const period = match[3].toUpperCase();
+  const [hourText, minuteText, periodText] = match.slice(1);
+  if (!hourText || !minuteText || !periodText) return undefined;
+  let hour = Number(hourText);
+  const period = periodText.toUpperCase();
   if (period === "AM" && hour === 12) hour = 0;
   if (period === "PM" && hour !== 12) hour += 12;
-  return `${String(hour).padStart(2, "0")}:${match[2]}`;
+  return `${String(hour).padStart(2, "0")}:${minuteText}`;
 }
 
 app.post("/plans", async (request, reply) => {
