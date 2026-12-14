@@ -110,7 +110,7 @@ export default function OptionVotingDialog({
                       minLength={2}
                       maxLength={80}
                       defaultValue={dialog === "edit" ? selected?.title : ""}
-                      placeholder="e.g. Island hop"
+                      placeholder="e.g. Island hopping"
                     />
                   </label>
                   <label>
@@ -122,7 +122,7 @@ export default function OptionVotingDialog({
                       defaultValue={
                         dialog === "edit" ? selected?.description : ""
                       }
-                      placeholder="A short description of the activity or plan"
+                      placeholder="e.g. Swim, snorkel, and have lunch"
                     />
                   </label>
                   <label>
@@ -131,7 +131,7 @@ export default function OptionVotingDialog({
                       name="location"
                       maxLength={120}
                       defaultValue={dialog === "edit" ? selected?.location : ""}
-                      placeholder="e.g. Coron Bay, Palawan"
+                      placeholder="e.g. Coron Bay"
                     />
                   </label>
                   <label>

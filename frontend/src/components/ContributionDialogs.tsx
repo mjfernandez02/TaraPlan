@@ -55,7 +55,7 @@ export default function ContributionDialogs({
             {dialog === "contribution-add" ? (
               <label>
                 Person
-                <SelectControl name="memberId" required placeholder="Choose a group member" options={unassignedMembers.map((member) => ({ value: member.id, label: member.displayName }))} />
+                <SelectControl name="memberId" required placeholder="Pick a person" options={unassignedMembers.map((member) => ({ value: member.id, label: member.displayName }))} />
               </label>
             ) : (
               <input type="hidden" name="memberId" value={contribution?.userId ?? ""} />
@@ -73,7 +73,7 @@ export default function ContributionDialogs({
                 step="0.01"
                 required
                 defaultValue={contribution?.amount ?? ""}
-                placeholder="0.00"
+                placeholder="e.g. 1000"
               />
             </label>
             <label>

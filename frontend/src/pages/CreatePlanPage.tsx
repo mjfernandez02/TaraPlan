@@ -44,7 +44,7 @@ export default function CreatePlanPage({
               required
               minLength={3}
               maxLength={100}
-              placeholder="e.g. A free day we can all say yes to"
+              placeholder="e.g. Beach day"
             />
           </label>
           <label>
@@ -53,7 +53,7 @@ export default function CreatePlanPage({
               name="note"
               maxLength={500}
               rows={3}
-              placeholder="Any context, ideas, or things to keep in mind?"
+              placeholder="Anything the group should know?"
             />
           </label>
           <DateModeFields />

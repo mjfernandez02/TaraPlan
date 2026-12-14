@@ -21,7 +21,7 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                       minLength={2}
                       maxLength={100}
                       defaultValue={need?.title ?? ""}
-                      placeholder="e.g. Cooler and ice"
+                      placeholder="e.g. Snacks"
                     />
                   </label>
                   <label>
@@ -31,7 +31,7 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                       maxLength={300}
                       rows={2}
                       defaultValue={need?.details ?? ""}
-                      placeholder="Add useful details or a quantity"
+                      placeholder="e.g. Bring enough for everyone"
                     />
                   </label>
                   <label>
@@ -40,7 +40,7 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                       name="responsibleId"
                       defaultValue={need?.responsibleId ?? ""}
                       includePlaceholderOption
-                      placeholder="Choose a group member (optional)"
+                      placeholder="No one assigned"
                       options={plan.members.map((member) => ({ value: member.id, label: member.displayName }))}
                     />
                   </label>
@@ -115,7 +115,7 @@ export default function NeedCostDialogs({ dialog, setDialog, busy, plan, need, c
                       step="0.01"
                       required
                       defaultValue={cost?.amount ?? ""}
-                      placeholder="0.00"
+                      placeholder="e.g. 5000"
                     />
                   </label>
                   <button className="button primary full" disabled={busy}>

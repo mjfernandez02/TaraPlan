@@ -111,7 +111,7 @@ export default function EventDialogs(props: Props) {
                       name="eventLocation"
                       maxLength={160}
                       defaultValue={eventLocation}
-                      placeholder="e.g. Coron Bay port"
+                      placeholder="e.g. Coron Bay"
                     />
                   </label>
                   <TimePicker value={eventTime} onChange={setEventTime} />

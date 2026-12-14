@@ -159,7 +159,7 @@ export default function FinalizePlan({
         <div className="finalize-fields">
           <label>
             Event date <span className="required-tag">Required</span>
-            <SelectControl value={date} required placeholder="Choose a date" onChange={setDate} options={(plan.dateMode === "fixed"
+            <SelectControl value={date} required placeholder="Pick a date" onChange={setDate} options={(plan.dateMode === "fixed"
                 ? plan.fixedDate
                   ? [plan.fixedDate]
                   : []
@@ -169,14 +169,14 @@ export default function FinalizePlan({
           <label>
             Event time {plan.dateMode === "poll" ? <span className="required-tag">Required</span> : <small>Optional</small>}
             {plan.dateMode === "poll" ? (
-              <SelectControl value={time} required placeholder={votedTimes.length ? "Choose a voted time" : "No voted times yet"} onChange={setTime} options={votedTimes.map((item) => ({ value: item.time, label: `${displayTime(item.time)} · ${item.count} ${item.count === 1 ? "vote" : "votes"}` }))} />
+              <SelectControl value={time} required placeholder={votedTimes.length ? "Pick a time" : "No times yet"} onChange={setTime} options={votedTimes.map((item) => ({ value: item.time, label: `${displayTime(item.time)} · ${item.count} ${item.count === 1 ? "vote" : "votes"}` }))} />
             ) : (
-              <input type="text" inputMode="text" placeholder="e.g. 8:30 AM (optional)" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={Boolean(time && !parseTimeInput(time))} />
+              <input type="text" inputMode="text" placeholder="e.g. 8:30 AM" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={Boolean(time && !parseTimeInput(time))} />
             )}
           </label>
           <label>
             Plan idea <span className="required-tag">Required</span>
-            <SelectControl value={optionId} required placeholder={votedIdeas.length ? "Choose a voted idea" : "No voted ideas yet"} onChange={setOptionId} options={votedIdeas.map((item) => ({ value: item.id, label: `${item.title} · ${item.voteCount} ${item.voteCount === 1 ? "vote" : "votes"}` }))} />
+            <SelectControl value={optionId} required placeholder={votedIdeas.length ? "Pick an idea" : "No ideas have votes yet"} onChange={setOptionId} options={votedIdeas.map((item) => ({ value: item.id, label: `${item.title} · ${item.voteCount} ${item.voteCount === 1 ? "vote" : "votes"}` }))} />
           </label>
         </div>
         <div className="finalize-bottom">
