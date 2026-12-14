@@ -4,12 +4,21 @@ import {
   plans,
   validDate,
   publicPlan,
-  validDateList,
   bodyOf,
   getUser,
 } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
+
+function eventTimeValue(value: string) {
+  const match = /^(0?[1-9]|1[0-2]):([0-5][0-9]) (AM|PM)$/i.exec(value);
+  if (!match) return undefined;
+  let hour = Number(match[1]);
+  const period = match[3].toUpperCase();
+  if (period === "AM" && hour === 12) hour = 0;
+  if (period === "PM" && hour !== 12) hour += 12;
+  return `${String(hour).padStart(2, "0")}:${match[2]}`;
+}
 
 app.post("/plans", async (request, reply) => {
   const body = bodyOf<{
@@ -38,10 +47,6 @@ app.post("/plans", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Choose a date poll or a fixed date." });
-  if (body.dateMode === "poll" && !validDateList(body.dates))
-    return reply
-      .code(400)
-      .send({ error: "Add at least one valid date option." });
   if (body.dateMode === "fixed" && !validDate(body.fixedDate))
     return reply.code(400).send({ error: "Choose a valid event date." });
   if (
@@ -65,7 +70,7 @@ app.post("/plans", async (request, reply) => {
     title,
     note,
     dateMode: body.dateMode,
-    dates: body.dateMode === "poll" ? [...new Set(body.dates as string[])] : [],
+    dates: [],
     ...(body.dateMode === "fixed"
       ? { fixedDate: body.fixedDate as string }
       : {}),
@@ -78,6 +83,8 @@ app.post("/plans", async (request, reply) => {
     memberIds: [user.id],
     responses: new Map([[user.id, "joined"]]),
     availability: new Map(),
+    timeAvailability: new Map(),
+    timeSuggestions: [],
     options: [],
     optionVotes: new Map(),
     needs: [],
@@ -158,6 +165,7 @@ app.post("/invites/:token/respond", async (request, reply) => {
   if (body.response === "declined") {
     plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id);
     plan.availability.delete(user.id);
+    plan.timeAvailability.delete(user.id);
     plan.optionVotes.delete(user.id);
     plan.contributions.delete(user.id);
   }
@@ -195,13 +203,22 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
       : !plan.dates.includes(body.date))
   )
     return reply.code(400).send({ error: "Choose a date from this plan." });
+  if (
+    plan.dateMode === "poll" &&
+    ![...plan.availability.values()].some((dates) => dates.has(body.date as string))
+  )
+    return reply.code(400).send({ error: "Choose a date that received a vote." });
   const optionId = typeof body.optionId === "string" ? body.optionId : "";
-  if (plan.options.length && !optionId)
+  const option = plan.options.find((item) => item.id === optionId);
+  if (!option)
     return reply
       .code(400)
-      .send({ error: "Choose the plan idea your group settled on." });
-  if (optionId && !plan.options.some((option) => option.id === optionId))
-    return reply.code(400).send({ error: "Choose an idea from this plan." });
+      .send({ error: "Choose a plan idea from the group vote." });
+  const ideaVoteCount = [...plan.optionVotes.values()].filter(
+    (vote) => vote === optionId,
+  ).length;
+  if (!ideaVoteCount)
+    return reply.code(400).send({ error: "Choose a plan idea that received a vote." });
   const eventTime =
     typeof body.eventTime === "string" ? body.eventTime.trim() : "";
   const eventLocation =
@@ -210,14 +227,23 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Choose a valid time with AM or PM." });
+  if (plan.dateMode === "poll") {
+    const votedTime = eventTimeValue(eventTime);
+    if (!votedTime || !plan.timeSuggestions.includes(votedTime))
+      return reply.code(400).send({ error: "Choose a suggested time." });
+    if (
+      ![...plan.timeAvailability.values()].some((times) =>
+        times.has(votedTime),
+      )
+    )
+      return reply.code(400).send({ error: "Choose a time that received a vote." });
+  }
   if (eventLocation.length > 160)
     return reply
       .code(400)
       .send({ error: "Keep the event location under 160 characters." });
-  const option = plan.options.find((item) => item.id === optionId);
   plan.finalDate = body.date;
-  if (optionId) plan.finalOptionId = optionId;
-  else delete plan.finalOptionId;
+  plan.finalOptionId = optionId;
   if (eventTime) plan.eventTime = eventTime;
   else delete plan.eventTime;
   const finalLocation = eventLocation || option?.location;

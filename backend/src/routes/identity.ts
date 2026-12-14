@@ -69,6 +69,7 @@ app.post("/dev/account/delete", async (request, reply) => {
     plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id);
     plan.responses.delete(user.id);
     plan.availability.delete(user.id);
+    plan.timeAvailability.delete(user.id);
     plan.optionVotes.delete(user.id);
     plan.contributions.delete(user.id);
     if (plan.ownerId === user.id) {
@@ -79,10 +80,11 @@ app.post("/dev/account/delete", async (request, reply) => {
       }
       plan.ownerId = replacementOwnerId;
     }
-    for (const need of plan.needs)
-      if (need.responsibleId === user.id) delete need.responsibleId;
-    for (const cost of plan.costs)
-      if (cost.responsibleId === user.id) delete cost.responsibleId;
+    for (const need of plan.needs) {
+      if (need.responsibleId === user.id) {
+        delete need.responsibleId;
+      }
+    }
   }
 
   const deletedGroupIds = new Set<string>();

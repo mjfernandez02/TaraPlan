@@ -73,13 +73,13 @@ export default function HomePage({
               <br />
               if we’re all free
             </strong>
-            <span className="note-foot">4 dates to check · 8 people</span>
+            <span className="note-foot">Open calendar · 8 people</span>
           </div>
           <div className="floating-note note-bottom">
             <span className="avatar-dot">A</span>
             <span>
               <strong>Alex shared a plan</strong>
-              <small>Pick every date that works</small>
+              <small>Vote for dates that work</small>
             </span>
             <span className="tiny-check">✓</span>
           </div>

@@ -23,12 +23,11 @@
 }
 .finalize-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin: 23px 0;
 }
-.finalize-fields > label,
-.time-choice {
+.finalize-fields > label {
   display: grid;
   gap: 8px;
   font-size: 10px;
@@ -36,6 +35,7 @@
   color: var(--ink);
 }
 .finalize-fields select,
+.finalize-fields input,
 .time-input-row select {
   height: 43px;
   border: 1px solid var(--line);
@@ -47,17 +47,16 @@
     400 11px "DM Sans",
     sans-serif;
 }
-.time-choice > span {
-  display: flex;
-  justify-content: space-between;
+.required-tag {
+  color: #a85f47;
+  font-size: 8px;
+  font-weight: 500;
 }
-.time-choice small {
-  font-weight: 400;
+.finalize-field-help {
   color: var(--muted);
-}
-.time-choice .button {
-  height: 43px;
-  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 .reply-reminder {
   display: flex;

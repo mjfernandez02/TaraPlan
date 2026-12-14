@@ -1,8 +1,17 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { formatDate, localDate } from "../api";
 import FinalizePlan from "../FinalizePlan";
 import OptionVoting from "../OptionVoting";
 import type { Plan, User } from "../planTypes";
+import DateCalendar from "../components/DateCalendar";
+import InfoHint from "../components/InfoHint";
+import SelectControl from "../components/SelectControl";
+import { parseTimeInput } from "../timeUtils";
+
+const displayTime = (time: string) => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+};
 
 type Props = {
   plan: Plan;
@@ -10,8 +19,8 @@ type Props = {
   loading: boolean;
   onBack: () => void;
   onInvite: (plan: Plan) => void;
-  onSaveAvailability: (dates: string[]) => void;
-  onAddDates: (event: FormEvent<HTMLFormElement>) => void;
+  onSaveAvailability: (dates: string[], times: string[]) => void;
+  onSuggestTime: (time: string) => void;
   onPlanChange: (plan: Plan) => void;
   onOpenEvent: () => void;
   notify: (message: string) => void;
@@ -24,11 +33,36 @@ export default function PlanPage({
   onBack,
   onInvite,
   onSaveAvailability,
-  onAddDates,
+  onSuggestTime,
   onPlanChange,
   onOpenEvent,
   notify,
 }: Props) {
+  const [suggestedTime, setSuggestedTime] = useState("");
+  const selectedTimes = plan.myTimeAvailability ?? [];
+  const timeCounts = Object.fromEntries(
+    plan.timeAvailabilityCounts.map(({ time, count }) => [time, count]),
+  );
+
+  function toggleTime(time: string) {
+    const times = selectedTimes.includes(time)
+      ? selectedTimes.filter((item) => item !== time)
+      : [...selectedTimes, time];
+    onSaveAvailability(plan.myAvailability ?? [], times);
+  }
+
+  function submitTimeSuggestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!suggestedTime) return;
+    const normalizedTime = parseTimeInput(suggestedTime);
+    if (!normalizedTime) {
+      notify("Enter a valid time, such as 8:30 AM.");
+      return;
+    }
+    onSuggestTime(normalizedTime);
+    setSuggestedTime("");
+  }
+
   return (
     <>
       <button className="back" onClick={onBack}>
@@ -58,7 +92,7 @@ export default function PlanPage({
           <div className="section-heading">
             <div>
               <span className="eyebrow">01 / FIND A DATE</span>
-              <h2>When can everyone make it?</h2>
+              <h2>When can everyone make it? <InfoHint>Choose every future date and suggested time you’re free. You can update your votes before the deadline.</InfoHint></h2>
             </div>
             <div className="poll-status">
               {plan.availabilityReplyCount} / {plan.joinedCount} replied
@@ -67,95 +101,66 @@ export default function PlanPage({
               )}
             </div>
           </div>
-          <p className="section-copy">
-            Pick every date you’re free. You can change your choices later.
-          </p>
-          <div className="date-options">
-            {plan.dates.map((date) => {
-              const picked = plan.myAvailability?.includes(date);
-              const count =
-                plan.availabilityCounts.find((item) => item.date === date)
-                  ?.count ?? 0;
-              return (
-                <button
-                  key={date}
-                  className={`date-option ${picked ? "picked" : ""}`}
-                  disabled={loading}
-                  onClick={() =>
-                    onSaveAvailability(
-                      picked
-                        ? (plan.myAvailability ?? []).filter(
-                            (item) => item !== date,
-                          )
-                        : [...(plan.myAvailability ?? []), date],
-                    )
-                  }
-                >
-                  <span>{formatDate(date)}</span>
-                  <strong>{count} free</strong>
-                  <span className="pick-mark">{picked ? "✓" : "+"}</span>
-                </button>
-              );
-            })}
-          </div>
-          {plan.dates.length === 0 ? (
-            <p className="soft-warning">
-              No date options yet. The organizer can add some below.
-            </p>
-          ) : (
-            <p className="date-recovery">
-              {plan.ownerId === user.id
-                ? "No date works for everyone? Add more options below, then share the plan again."
-                : "None of these dates work? Let the organizer know so they can add more options."}
-            </p>
-          )}
-          {plan.ownerId === user.id && (
-            <form className="add-dates" onSubmit={onAddDates}>
-              <div className="add-date-fields">
-                <label>
-                  Add date options{" "}
-                  <small>You can add dates after the poll starts.</small>
-                  <div className="date-inputs">
-                    <input
-                      type="date"
-                      name="moreDates"
-                      min={localDate()}
-                      required
-                    />
-                    <input type="date" name="moreDates" min={localDate()} />
-                  </div>
-                </label>
-                <label>
-                  {plan.votingDeadline && plan.votingDeadline < localDate()
-                    ? "Reopen replies until"
-                    : "Extend reply deadline"}
-                  <small>
-                    {plan.votingDeadline && plan.votingDeadline < localDate()
-                      ? "Set a new date so everyone can respond."
-                      : "Optional. Leave blank to keep the current deadline."}
-                  </small>
+          <div className="date-poll-layout">
+            <DateCalendar
+              selected={plan.myAvailability ?? []}
+              minDate={localDate()}
+              counts={Object.fromEntries(plan.availabilityCounts.map(({ date, count }) => [date, count]))}
+              onChange={(dates) => onSaveAvailability(dates, selectedTimes)}
+              disabled={loading}
+            />
+            <div className="time-vote-panel">
+              <span className="eyebrow">VOTE ON A TIME</span>
+              <h3>What time works for you?</h3>
+              <form className="time-suggest-form" onSubmit={submitTimeSuggestion}>
+                <label htmlFor="suggest-time">Suggest a time</label>
+                <div>
                   <input
-                    type="date"
-                    name="votingDeadline"
-                    min={localDate()}
-                    required={Boolean(
-                      plan.votingDeadline && plan.votingDeadline < localDate(),
-                    )}
+                    id="suggest-time"
+                    type="text"
+                    required
+                    inputMode="text"
+                    placeholder="e.g. 8:30 AM"
+                    value={suggestedTime}
+                    onChange={(event) => setSuggestedTime(event.target.value)}
+                    disabled={loading}
                   />
-                </label>
+                  <button className="button outline" disabled={loading || !parseTimeInput(suggestedTime)}>
+                    Suggest
+                  </button>
+                </div>
+              </form>
+              {plan.timeSuggestions.length === 0 ? (
+                <p className="no-time-suggestions">No times yet. Be the first to suggest one.</p>
+              ) : (
+              <div className="time-vote-options">
+                {plan.timeSuggestions.map((value) => {
+                  const picked = selectedTimes.includes(value);
+                  const count = timeCounts[value] ?? 0;
+                  return (
+                    <button
+                      type="button"
+                      key={value}
+                      className={`time-vote-option ${picked ? "picked" : ""}`}
+                      aria-pressed={picked}
+                      disabled={loading}
+                      onClick={() => toggleTime(value)}
+                    >
+                      <span>{displayTime(value)}</span>
+                      <small>{count} {count === 1 ? "vote" : "votes"}</small>
+                    </button>
+                  );
+                })}
               </div>
-              <button className="button outline" disabled={loading}>
-                ＋ Add dates
-              </button>
-            </form>
-          )}
+              )}
+            </div>
+          </div>
         </section>
       )}
       {plan.dateMode === "fixed" && (
         <section className="section-card fixed-date-card">
           <span className="eyebrow">THE DAY IS SET</span>
           <h2>{formatDate(plan.fixedDate!)}</h2>
-          <p>Share the plan with your group so everyone has the details.</p>
           <button className="button outline" onClick={() => onInvite(plan)}>
             ↗ Copy invite link
           </button>

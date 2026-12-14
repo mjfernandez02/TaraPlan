@@ -32,7 +32,7 @@ export default function CreatePlanPage({
             <p>
               <strong>Keep it simple.</strong>
               <br />
-              Name the idea and add dates if they’re still flexible.
+              Name the idea, then find a date together on the shared calendar.
             </p>
           </div>
         </section>

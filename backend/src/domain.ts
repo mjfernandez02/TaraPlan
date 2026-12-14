@@ -43,12 +43,11 @@ export type CostItem = {
   id: string;
   title: string;
   amount: number;
-  responsibleId?: string;
-  status: "planned" | "paid";
   createdById: string;
   createdAt: string;
 };
 export type Contribution = {
+  amount: number;
   status: "unmarked" | "marked_paid";
   proofImageName?: string;
   proofDataUrl?: string;
@@ -68,6 +67,8 @@ export type Plan = {
   memberIds: string[];
   responses: Map<string, PlanResponse>;
   availability: Map<string, Set<string>>;
+  timeAvailability: Map<string, Set<string>>;
+  timeSuggestions: string[];
   options: PlanOption[];
   optionVotes: Map<string, string>;
   finalizedAt?: string;
@@ -161,20 +162,17 @@ export function publicPlan(
     costs: plan.costs.map((item) => ({
       ...item,
       createdByName: users.get(item.createdById)?.displayName ?? "Group member",
-      responsibleName: item.responsibleId
-        ? users.get(item.responsibleId)?.displayName
-        : undefined,
     })),
-    contributions: plan.memberIds.map((userId) => {
-      const contribution = plan.contributions.get(userId);
-      return {
+    contributions: [...plan.contributions.entries()]
+      .filter(([userId]) => plan.memberIds.includes(userId))
+      .map(([userId, contribution]) => ({
         userId,
         displayName: users.get(userId)?.displayName ?? "Group member",
-        status: contribution?.status ?? "unmarked",
-        proofImageName: contribution?.proofImageName,
-        updatedAt: contribution?.updatedAt ?? "",
-      };
-    }),
+        amount: contribution.amount,
+        status: contribution.status,
+        proofImageName: contribution.proofImageName,
+        updatedAt: contribution.updatedAt,
+      })),
     inviteToken: includeInviteToken ? plan.inviteToken : undefined,
     viewerResponse: viewerId
       ? (plan.responses.get(viewerId) ??
@@ -185,20 +183,20 @@ export function publicPlan(
       count: [...plan.availability.values()].filter((dates) => dates.has(date))
         .length,
     })),
+    timeSuggestions: plan.timeSuggestions,
+    timeAvailabilityCounts: plan.timeSuggestions.map((time) => ({
+      time,
+      count: [...plan.timeAvailability.values()].filter((times) =>
+        times.has(time),
+      ).length,
+    })),
     myAvailability: viewerId
       ? [...(plan.availability.get(viewerId) ?? [])]
       : undefined,
+    myTimeAvailability: viewerId
+      ? [...(plan.timeAvailability.get(viewerId) ?? [])]
+      : undefined,
   };
-}
-
-export function validDateList(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.length <= 20 &&
-    value.every(validDate) &&
-    new Set(value).size === value.length
-  );
 }
 
 export function bodyOf<T>(request: FastifyRequest): T {

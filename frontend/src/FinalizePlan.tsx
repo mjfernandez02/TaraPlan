@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { Plan } from "./planTypes";
 import FinalizeDialogs from "./components/FinalizeDialogs";
+import InfoHint from "./components/InfoHint";
+import SelectControl from "./components/SelectControl";
+import { parseTimeInput } from "./timeUtils";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const formatDate = (date: string) =>
@@ -10,6 +13,10 @@ const formatDate = (date: string) =>
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
+const displayTime = (time: string) => {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+};
 
 async function send<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API}${path}`, {
@@ -37,24 +44,32 @@ export default function FinalizePlan({
   notify: (message: string) => void;
 }) {
   const [date, setDate] = useState(
-    plan.finalDate ?? (plan.dateMode === "fixed" ? (plan.fixedDate ?? "") : ""),
+    plan.dateMode === "fixed" ? (plan.fixedDate ?? "") : "",
   );
-  const [optionId, setOptionId] = useState(plan.finalOptionId ?? "");
-  const [timeDialog, setTimeDialog] = useState(false);
+  const [optionId, setOptionId] = useState("");
+  const [time, setTime] = useState("");
   const [confirmDialog, setConfirmDialog] = useState(false);
-  const [hour, setHour] = useState("08");
-  const [minute, setMinute] = useState("00");
-  const [period, setPeriod] = useState("AM");
-  const [time, setTime] = useState(plan.eventTime ?? "");
   const [busy, setBusy] = useState(false);
   const option = plan.options.find((item) => item.id === optionId);
+  const votedDates = plan.dates.filter((item) =>
+    plan.availabilityCounts.some((vote) => vote.date === item && vote.count > 0),
+  );
+  const votedTimes = plan.timeAvailabilityCounts
+    .filter((item) => item.count > 0)
+    .sort((left, right) => right.count - left.count);
+  const votedIdeas = plan.options.filter((item) => item.voteCount > 0);
+  const hasVotedDate =
+    plan.dateMode === "fixed" || votedDates.includes(date);
+  const hasVotedTime = votedTimes.some((item) => item.time === time);
+  const hasVotedIdea = votedIdeas.some((item) => item.id === optionId);
   const pendingDateReplies =
     plan.dateMode === "poll"
       ? Math.max(0, plan.joinedCount - plan.availabilityReplyCount)
       : 0;
-  const pendingOptionVotes = plan.options.length
-    ? Math.max(0, plan.joinedCount - plan.optionVoteReplyCount)
-    : 0;
+  const pendingOptionVotes = Math.max(
+    0,
+    plan.joinedCount - plan.optionVoteReplyCount,
+  );
 
   async function finalize() {
     setBusy(true);
@@ -63,7 +78,7 @@ export default function FinalizePlan({
         userId,
         date,
         optionId,
-        eventTime: time,
+        eventTime: time ? (parseTimeInput(time) ? displayTime(parseTimeInput(time)!) : "") : "",
         eventLocation: option?.location ?? "",
       });
       onPlanChange(result.plan);
@@ -85,9 +100,7 @@ export default function FinalizePlan({
         <div>
           <span className="eyebrow">THE PLAN IS SET</span>
           <strong>
-            {plan.finalDate
-              ? formatDate(plan.finalDate)
-              : "Event details ready"}
+            {plan.finalDate ? formatDate(plan.finalDate) : "Event details ready"}
           </strong>
           <p>
             The date and idea are settled. Open the event page to organize the
@@ -99,14 +112,15 @@ export default function FinalizePlan({
         </button>
       </section>
     );
+
   if (plan.ownerId !== userId)
     return (
       <section className="finalize-waiting">
         <span className="eyebrow">NEXT / FINALIZE TOGETHER</span>
         <strong>Waiting for the organizer to confirm the plan.</strong>
         <p>
-          They’ll choose the event date and the group’s preferred idea. You can
-          still update your availability and vote while replies are open.
+          The organizer will confirm the date, voted time, and group favorite
+          idea. You can still vote while replies are open.
         </p>
       </section>
     );
@@ -117,14 +131,10 @@ export default function FinalizePlan({
         <div className="section-heading">
           <div>
             <span className="eyebrow">NEXT / CONFIRM THE PLAN</span>
-            <h2>Ready to make it official?</h2>
+            <h2>Ready to make it official? <InfoHint>Choose a date, time, and plan idea from the group vote. Poll dates and times, and the plan idea, each need at least one vote before finalizing.</InfoHint></h2>
           </div>
           <span className="finalize-mark">03</span>
         </div>
-        <p className="section-copy">
-          Choose the date and idea your group settled on. You can add the event
-          time now or update it later.
-        </p>
         {(pendingDateReplies > 0 || pendingOptionVotes > 0) && (
           <div className="reply-reminder">
             <span aria-hidden="true">i</span>
@@ -142,58 +152,32 @@ export default function FinalizePlan({
                   .join(" · ")}
                 .
               </strong>{" "}
-              You can finalize now or wait for more replies.
+              You can finalize after each required choice has at least one vote.
             </p>
           </div>
         )}
         <div className="finalize-fields">
           <label>
-            Event date
-            <select
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            >
-              <option value="">Choose a date</option>
-              {(plan.dateMode === "fixed"
+            Event date <span className="required-tag">Required</span>
+            <SelectControl value={date} required placeholder="Choose a date" onChange={setDate} options={(plan.dateMode === "fixed"
                 ? plan.fixedDate
                   ? [plan.fixedDate]
                   : []
-                : plan.dates
-              ).map((item) => (
-                <option key={item} value={item}>
-                  {formatDate(item)}
-                </option>
-              ))}
-            </select>
+                : votedDates
+              ).map((item) => ({ value: item, label: `${formatDate(item)}${plan.dateMode === "poll" ? ` · ${plan.availabilityCounts.find((vote) => vote.date === item)?.count} votes` : ""}` }))} />
           </label>
-          {plan.options.length > 0 && (
-            <label>
-              Preferred idea
-              <select
-                value={optionId}
-                onChange={(event) => setOptionId(event.target.value)}
-              >
-                <option value="">Choose an idea</option>
-                {plan.options.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title} · {item.voteCount}{" "}
-                    {item.voteCount === 1 ? "vote" : "votes"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="time-choice">
-            <span>
-              Event time <small>Optional</small>
-            </span>
-            <button
-              className="button outline"
-              onClick={() => setTimeDialog(true)}
-            >
-              {time || "Choose time"} <span aria-hidden="true">◷</span>
-            </button>
-          </div>
+          <label>
+            Event time {plan.dateMode === "poll" ? <span className="required-tag">Required</span> : <small>Optional</small>}
+            {plan.dateMode === "poll" ? (
+              <SelectControl value={time} required placeholder={votedTimes.length ? "Choose a voted time" : "No voted times yet"} onChange={setTime} options={votedTimes.map((item) => ({ value: item.time, label: `${displayTime(item.time)} · ${item.count} ${item.count === 1 ? "vote" : "votes"}` }))} />
+            ) : (
+              <input type="text" inputMode="text" placeholder="e.g. 8:30 AM (optional)" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={Boolean(time && !parseTimeInput(time))} />
+            )}
+          </label>
+          <label>
+            Plan idea <span className="required-tag">Required</span>
+            <SelectControl value={optionId} required placeholder={votedIdeas.length ? "Choose a voted idea" : "No voted ideas yet"} onChange={setOptionId} options={votedIdeas.map((item) => ({ value: item.id, label: `${item.title} · ${item.voteCount} ${item.voteCount === 1 ? "vote" : "votes"}` }))} />
+          </label>
         </div>
         <div className="finalize-bottom">
           <span>
@@ -201,7 +185,7 @@ export default function FinalizePlan({
           </span>
           <button
             className="button primary"
-            disabled={!date || (plan.options.length > 0 && !optionId)}
+            disabled={!date || !hasVotedIdea || (plan.dateMode === "poll" && (!hasVotedDate || !hasVotedTime)) || (plan.dateMode === "fixed" && Boolean(time && !parseTimeInput(time)))}
             onClick={() => setConfirmDialog(true)}
           >
             Finalize plan <span>→</span>
@@ -209,20 +193,11 @@ export default function FinalizePlan({
         </div>
       </section>
       <FinalizeDialogs
-        timeDialog={timeDialog}
-        setTimeDialog={setTimeDialog}
         confirmDialog={confirmDialog}
         setConfirmDialog={setConfirmDialog}
-        hour={hour}
-        setHour={setHour}
-        minute={minute}
-        setMinute={setMinute}
-        period={period}
-        setPeriod={setPeriod}
-        setTime={setTime}
         date={date}
         option={option}
-        time={time}
+        time={parseTimeInput(time) ? displayTime(parseTimeInput(time)!) : ""}
         busy={busy}
         finalize={finalize}
         formatDate={formatDate}

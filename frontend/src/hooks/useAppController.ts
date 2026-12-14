@@ -217,13 +217,13 @@ export default function useAppController() {
       setLoading(false);
     }
   }
-  async function saveAvailability(dates: string[]) {
+  async function saveAvailability(dates: string[], times: string[] = []) {
     if (!user || !activePlan) return;
     setLoading(true);
     try {
       const result = await request<{ plan: Plan }>(
         `/plans/${activePlan.id}/availability`,
-        json({ userId: user.id, dates }),
+        json({ userId: user.id, dates, times }),
       );
       setActivePlan(result.plan);
       setPlans((old) =>
@@ -238,29 +238,21 @@ export default function useAppController() {
       setLoading(false);
     }
   }
-  async function addDates(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function suggestTime(time: string) {
     if (!user || !activePlan) return;
-    const data = new FormData(event.currentTarget);
-    const dates = data.getAll("moreDates").map(String).filter(Boolean);
     setLoading(true);
-    const formElement = event.currentTarget;
-    const votingDeadline = String(data.get("votingDeadline") ?? "");
     try {
       const result = await request<{ plan: Plan }>(
-        `/plans/${activePlan.id}/dates`,
-        json({ userId: user.id, dates, votingDeadline }),
+        `/plans/${activePlan.id}/time-suggestions`,
+        json({ userId: user.id, time }),
       );
       setActivePlan(result.plan);
       setPlans((old) =>
         old.map((item) => (item.id === result.plan.id ? result.plan : item)),
       );
-      formElement.reset();
-      setNotice("New date options added. Ask everyone to review them.");
+      setNotice("Time suggestion added. Vote for it if it works for you.");
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Could not add dates.",
-      );
+      setNotice(error instanceof Error ? error.message : "Could not suggest that time.");
     } finally {
       setLoading(false);
     }
@@ -292,7 +284,7 @@ export default function useAppController() {
     createPlan,
     respond,
     saveAvailability,
-    addDates,
+    suggestTime,
     copyInvite,
     loadInvite,
   };

@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { PlanOption } from "../planTypes";
+import InfoHint from "./InfoHint";
 export type OptionDialogState = "add" | "edit" | "details" | "delete" | null;
 type Props = {
   dialog: OptionDialogState;
@@ -98,10 +99,8 @@ export default function OptionVotingDialog({
                 </span>
                 <h2 id="option-dialog-title">
                   {dialog === "add" ? "Add a plan idea" : "Edit plan idea"}
+                  <InfoHint>Share enough detail to help the group make a choice.</InfoHint>
                 </h2>
-                <p className="dialog-intro">
-                  Share enough detail to help the group make a choice.
-                </p>
                 <form className="option-form" onSubmit={saveOption}>
                   <label>
                     Idea name

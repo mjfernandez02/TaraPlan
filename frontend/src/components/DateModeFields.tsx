@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { localDate } from "../api";
+import InfoHint from "./InfoHint";
 
 export default function DateModeFields() {
   const [mode, setMode] = useState<"poll" | "fixed">("poll");
@@ -7,7 +8,7 @@ export default function DateModeFields() {
   return (
     <>
       <fieldset>
-        <legend>How should you choose the date?</legend>
+        <legend>How should you choose the date? <InfoHint>Choose “Find a day that works” so everyone can vote for future dates, or choose “The date is already set” to enter one confirmed date.</InfoHint></legend>
         <label className="choice">
           <input
             type="radio"
@@ -18,7 +19,6 @@ export default function DateModeFields() {
           />
           <span>
             <strong>Find a day that works</strong>
-            <small>Everyone can pick all dates they’re free.</small>
           </span>
         </label>
         <label className="choice">
@@ -31,27 +31,10 @@ export default function DateModeFields() {
           />
           <span>
             <strong>The date is already set</strong>
-            <small>Add one confirmed date for everyone.</small>
           </span>
         </label>
       </fieldset>
       <div className={mode === "poll" ? "" : "hidden"}>
-        <label>
-          Possible dates <span className="optional">Add one or more</span>
-          <div className="date-inputs">
-            <input
-              type="date"
-              name="dates"
-              min={localDate()}
-              required={mode === "poll"}
-            />
-            <input type="date" name="dates" min={localDate()} />
-            <input type="date" name="dates" min={localDate()} />
-          </div>
-          <small className="field-help">
-            Your group can choose every date that works for them.
-          </small>
-        </label>
         <label>
           Voting deadline <span className="optional">Optional</span>
           <input type="date" name="votingDeadline" min={localDate()} />

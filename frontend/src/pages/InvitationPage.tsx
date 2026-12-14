@@ -42,7 +42,7 @@ export default function InvitationPage({
                 <strong>
                   {plan.dateMode === "fixed"
                     ? formatDate(plan.fixedDate!)
-                    : `${plan.dates.length} dates to check`}
+                    : "Vote on any future date"}
                 </strong>
               </div>
               <div>
@@ -52,18 +52,8 @@ export default function InvitationPage({
             </div>
             {plan.dateMode === "poll" && (
               <div className="invite-date-list">
-                <span className="eyebrow">DATES IN THE POLL</span>
-                {plan.dates.map((date) => (
-                  <div key={date}>
-                    {formatDate(date)}
-                    <span>
-                      {plan.availabilityCounts.find(
-                        (item) => item.date === date,
-                      )?.count ?? 0}{" "}
-                      free
-                    </span>
-                  </div>
-                ))}
+                <span className="eyebrow">OPEN DATE POLL</span>
+                <p>After joining, choose any future dates that work for you on the shared calendar.</p>
               </div>
             )}
             {plan.options.length > 0 && (

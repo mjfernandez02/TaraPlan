@@ -3,6 +3,7 @@ import type { Plan, PlanOption } from "./planTypes";
 import OptionVotingDialog, {
   type OptionDialogState,
 } from "./components/OptionVotingDialog";
+import InfoHint from "./components/InfoHint";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 type Dialog = OptionDialogState;
@@ -146,7 +147,7 @@ export default function OptionVoting({
         <div className="section-heading">
           <div>
             <span className="eyebrow">02 / PICK THE SHAPE</span>
-            <h2>Which plan feels right?</h2>
+              <h2>Which plan feels right? <InfoHint>Choose the idea you like best. You can change your vote while voting is open. Add a destination, activity, or simple idea for the group to consider.</InfoHint></h2>
           </div>
           <div className={`poll-status ${closed ? "poll-closed" : ""}`}>
             {closed
@@ -161,10 +162,6 @@ export default function OptionVoting({
             )}
           </div>
         </div>
-        <p className="section-copy">
-          Choose the idea you like best. You can change your vote while voting
-          is open.
-        </p>
         {plan.options.length ? (
           <div className="option-grid">
             {plan.options.map((option) => (
@@ -227,10 +224,6 @@ export default function OptionVoting({
           <div className="option-empty">
             <span>✳</span>
             <strong>What would make this day special?</strong>
-            <p>
-              Add a destination, activity, or simple idea for the group to
-              consider.
-            </p>
           </div>
         )}
         {!closed && (

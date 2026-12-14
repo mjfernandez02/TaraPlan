@@ -6,14 +6,14 @@ This document describes the first TaraPlan implementation slices: planning setup
 
 1. The organizer enters a plan title and an optional note.
 2. They choose either a flexible date poll or one confirmed date.
-3. A poll needs at least one possible date. The organizer may set a reply deadline.
+3. A poll uses an open calendar where members can vote for any future dates. The organizer may set a reply deadline.
 4. TaraPlan creates a private invite link. The organizer copies and sends it to the group.
 
 ## Respond to an invitation
 
 1. The invitee opens a read-only preview showing the organizer, plan note, date choice, and current availability counts.
 2. They sign in with the local demo sign-in, then choose **Join this plan** or **Can’t make it**.
-3. When they join a date poll, they can select every date they are available. They can change those selections until the reply deadline, if one was set.
+3. When they join a date poll, they can select every future date they are available on the shared calendar. They can change those selections until the reply deadline, if one was set.
 4. The plan shows how many people have replied and how many people are free on each date.
 
 ## Compare plan ideas
@@ -30,7 +30,7 @@ This document describes the first TaraPlan implementation slices: planning setup
 | An invitation link is invalid or unavailable | Show a clear message asking the invitee to request a fresh link. |
 | Someone opens an invite while signed out | Keep the invite link, ask them to sign in, then return them to the invite. |
 | A participant changes their mind | Reopen the same invite link and choose the other response. |
-| No date works for everyone | The organizer adds more date options. Participants can then update their availability. |
+| No date works for everyone | Members can vote for additional dates directly on the shared calendar. |
 | Some participants have not replied | Show the availability reply count beside the total number of joined people. The organizer can share the invite link again. |
 | Someone wants to change a choice | Let them replace or clear their vote while the reply deadline is still open. |
 | The reply deadline has passed | Block availability edits. When the organizer adds new dates, require a new reply deadline to reopen the poll. |

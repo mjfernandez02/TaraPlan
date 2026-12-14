@@ -156,6 +156,7 @@ export default function App() {
               </button>
               <button
                 role="menuitem"
+                className="account-logout"
                 onClick={() => {
                   app.setAccountMenuOpen(false);
                   app.setConfirmLogout(true);
@@ -231,7 +232,7 @@ export default function App() {
             onBack={() => app.navigate("/plans", "plans")}
             onInvite={app.copyInvite}
             onSaveAvailability={app.saveAvailability}
-            onAddDates={app.addDates}
+            onSuggestTime={app.suggestTime}
             onPlanChange={updatePlan}
             onOpenEvent={() =>
               app.navigate(`/plans/${app.activePlan!.id}/event`, "event")

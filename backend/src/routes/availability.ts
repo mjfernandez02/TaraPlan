@@ -4,7 +4,6 @@ import {
   plans,
   validDate,
   publicPlan,
-  validDateList,
   bodyOf,
   getUser,
 } from "../domain.js";
@@ -12,7 +11,11 @@ import type { Plan } from "../domain.js";
 
 app.post("/plans/:planId/availability", async (request, reply) => {
   const { planId } = request.params as { planId: string };
-  const body = bodyOf<{ userId?: unknown; dates?: unknown }>(request);
+  const body = bodyOf<{
+    userId?: unknown;
+    dates?: unknown;
+    times?: unknown;
+  }>(request);
   const user = getUser(body.userId);
   if (!user)
     return reply
@@ -40,80 +43,63 @@ app.post("/plans/:planId/availability", async (request, reply) => {
     });
   if (
     !Array.isArray(body.dates) ||
-    body.dates.length > 20 ||
+    body.dates.length > 366 ||
+    new Set(body.dates).size !== body.dates.length ||
     !body.dates.every(validDate) ||
-    body.dates.some((date) => !plan.dates.includes(date))
+    body.dates.some((date) => date < new Date().toISOString().slice(0, 10))
   ) {
     return reply
       .code(400)
-      .send({ error: "Choose from the dates currently in this poll." });
+      .send({ error: "Choose up to 366 valid future dates." });
   }
-  plan.availability.set(user.id, new Set(body.dates as string[]));
+  const times =
+    body.times === undefined
+      ? [...(plan.timeAvailability.get(user.id) ?? [])]
+      : body.times;
+  if (
+    !Array.isArray(times) ||
+    times.length > plan.timeSuggestions.length ||
+    new Set(times).size !== times.length ||
+    !times.every(
+      (time) =>
+        typeof time === "string" && plan.timeSuggestions.includes(time),
+    )
+  ) {
+    return reply.code(400).send({ error: "Choose valid available times." });
+  }
+  const dates = body.dates as string[];
+  plan.availability.set(user.id, new Set(dates));
+  plan.timeAvailability.set(user.id, new Set(times as string[]));
+  for (const date of dates) {
+    if (!plan.dates.includes(date)) plan.dates.push(date);
+  }
   return { plan: publicPlan(plan, user.id, true) };
 });
 
-app.post("/plans/:planId/dates", async (request, reply) => {
+app.post("/plans/:planId/time-suggestions", async (request, reply) => {
   const { planId } = request.params as { planId: string };
-  const body = bodyOf<{
-    userId?: unknown;
-    dates?: unknown;
-    votingDeadline?: unknown;
-  }>(request);
+  const body = bodyOf<{ userId?: unknown; time?: unknown }>(request);
   const user = getUser(body.userId);
   if (!user)
-    return reply.code(401).send({ error: "Sign in before adding dates." });
+    return reply.code(401).send({ error: "Sign in to suggest a time." });
   const plan = plans.get(planId);
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
-  if (plan.ownerId !== user.id)
-    return reply
-      .code(403)
-      .send({ error: "Only the organizer can add date options." });
-  if (plan.finalizedAt)
-    return reply
-      .code(409)
-      .send({ error: "This plan is finalized. Date options are closed." });
+  if (!plan.memberIds.includes(user.id))
+    return reply.code(403).send({ error: "Join the plan to suggest a time." });
   if (plan.dateMode !== "poll")
     return reply.code(400).send({ error: "This plan uses a fixed date." });
-  if (!validDateList(body.dates))
-    return reply
-      .code(400)
-      .send({ error: "Add at least one valid date option." });
+  if (plan.finalizedAt)
+    return reply.code(409).send({ error: "This plan is finalized." });
   if (
-    body.votingDeadline !== undefined &&
-    body.votingDeadline !== "" &&
-    !validDate(body.votingDeadline)
-  )
-    return reply
-      .code(400)
-      .send({ error: "Choose a valid reply deadline or leave it empty." });
-  if (
-    validDate(body.votingDeadline) &&
-    body.votingDeadline < new Date().toISOString().slice(0, 10)
-  )
-    return reply
-      .code(400)
-      .send({ error: "The reply deadline must be today or later." });
-  const pollClosed = Boolean(
     plan.votingDeadline &&
-    plan.votingDeadline < new Date().toISOString().slice(0, 10),
-  );
-  if (pollClosed && !validDate(body.votingDeadline))
-    return reply.code(409).send({
-      error:
-        "This poll is closed. Add a new reply deadline to reopen date voting.",
-    });
-  const added = (body.dates as string[]).filter(
-    (date) => !plan.dates.includes(date),
-  );
-  if (!added.length)
-    return reply
-      .code(409)
-      .send({ error: "Those dates are already in the poll." });
-  if (plan.dates.length + added.length > 20)
-    return reply
-      .code(400)
-      .send({ error: "A date poll can have up to 20 options." });
-  plan.dates.push(...added);
-  if (validDate(body.votingDeadline)) plan.votingDeadline = body.votingDeadline;
+    plan.votingDeadline < new Date().toISOString().slice(0, 10)
+  )
+    return reply.code(409).send({ error: "Time voting has closed." });
+  if (typeof body.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time))
+    return reply.code(400).send({ error: "Choose a valid time." });
+  if (plan.timeSuggestions.includes(body.time))
+    return reply.code(409).send({ error: "That time has already been suggested." });
+  plan.timeSuggestions.push(body.time);
+  plan.timeSuggestions.sort();
   return { plan: publicPlan(plan, user.id, true) };
 });

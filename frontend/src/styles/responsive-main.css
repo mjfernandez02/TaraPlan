@@ -58,6 +58,10 @@
     align-items: flex-start;
     flex-direction: column;
   }
+  .date-poll-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
   .plan-title h1 {
     font-size: 40px;
   }

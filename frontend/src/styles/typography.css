@@ -1,0 +1,208 @@
+/* A shared, readable type scale and compact contextual help. */
+:root { font-size: 15px; }
+.eyebrow { font-size: 11px; }
+.button, button, input, select, textarea { font-size: 14px; }
+label, legend { font-size: 14px; }
+input, select, textarea { font-size: 14px !important; }
+select {
+  appearance: none;
+  min-height: 46px;
+  padding: 0 42px 0 14px !important;
+  border: 1px solid #dce5dc !important;
+  border-radius: 10px !important;
+  color: var(--ink);
+  background-color: #fbfaf6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2332685d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  cursor: pointer;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+select:hover { border-color: #b8cbbd !important; background-color: #fff; }
+select:focus-visible,
+input:not([type="file"]):focus-visible,
+textarea:focus-visible {
+  outline: 0;
+  border-color: #78a48e !important;
+  box-shadow: 0 0 0 3px #32685d1c;
+}
+select:disabled, input:disabled, textarea:disabled {
+  opacity: .62;
+  cursor: not-allowed;
+}
+select option { color: var(--ink); background: white; }
+.select-control { position: relative; width: 100%; min-width: 0; }
+.time-suggest-form > div > .select-control { flex: 1; min-width: 0; }
+.select-control-proxy {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.select-control-trigger {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid #dce5dc;
+  border-radius: 10px;
+  background: #fbfaf6;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font: 500 14px/1.4 "DM Sans", sans-serif;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.select-control-trigger:hover { border-color: #b8cbbd; background: white; }
+.select-control-trigger:focus-visible {
+  outline: 0;
+  border-color: #78a48e;
+  box-shadow: 0 0 0 3px #32685d1c;
+}
+.select-control-trigger:disabled { opacity: .62; cursor: not-allowed; }
+.select-control-trigger.select-placeholder { color: #7b8983; }
+.select-control-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .16s ease;
+}
+.select-control-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.select-control-menu {
+  position: fixed;
+  z-index: 1100;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid #dce5dc;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 14px 36px #203b3626;
+  font: 400 14px/1.4 "DM Sans", sans-serif;
+}
+.select-control-option {
+  display: block;
+  width: 100%;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.select-control-option:hover,
+.select-control-option.active { background: #f1f6ed; }
+.select-control-option.selected { color: var(--green); font-weight: 700; }
+.select-control-option.selected.active { background: #e9f2df; }
+input[type="file"] {
+  width: 100%;
+  height: auto !important;
+  min-height: 48px;
+  padding: 7px 9px !important;
+  border: 1px solid #dce5dc !important;
+  border-radius: 10px !important;
+  background: #fbfaf6;
+  color: #6c7a74;
+  font-size: 13px !important;
+  font-weight: 500;
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 9px 13px;
+  border: 1px solid #d8e2d8;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--green);
+  font: 600 13px "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease;
+}
+input[type="file"]::file-selector-button:hover {
+  border-color: #b8cbbd;
+  background: #f2f7ef;
+}
+input[type="time"], input[type="date"] {
+  min-height: 46px;
+  padding: 0 13px !important;
+  border: 1px solid #dce5dc !important;
+  border-radius: 10px !important;
+  background: #fbfaf6;
+  color: var(--ink);
+  color-scheme: light;
+}
+input[aria-invalid="true"] {
+  border-color: #cc806b !important;
+  box-shadow: 0 0 0 3px #cc806b1c;
+}
+.section-copy, .field-help, .calendar-help, .dialog-intro,
+.dialog-description, .finalize-field-help, .muted { font-size: 13px; }
+.section-copy { line-height: 1.55; }
+.event-empty span, .cost-table-head, .contribution-heading,
+.progress-copy, .contribution-row small { font-size: 11px; }
+.calendar-weekday, .calendar-heading strong, .poll-status,
+.option-card .eyebrow, .invite-facts > div > span { font-size: 12px; }
+.calendar-day small, .calendar-help, .date-calendar .info-hint,
+.time-vote-option small { font-size: 12px; }
+.cost-row, .contribution-row { font-size: 13px; }
+.cost-row > strong, .cost-row > b, .contribution-row > strong { font-size: 14px; }
+.status-pill, .vote-total, .option-meta { font-size: 12px; }
+.info-hint {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  margin-inline-start: 7px;
+  z-index: 4;
+}
+.info-hint-trigger {
+  border: 1px solid #cbd8ce;
+  border-radius: 50%;
+  color: var(--green);
+  background: #fff;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  font-family: "DM Sans", sans-serif;
+}
+.info-hint-popover {
+  position: fixed;
+  z-index: 1000;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 8px 24px #203b361c;
+  color: var(--ink);
+  font-family: "DM Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.info-hint-trigger:hover { background: #f2f7ef; border-color: #a9c8a9; }
+.choice small { display: none; }
+.choice strong { font-size: 14px; }
+.section-heading h2, .event-section-heading h2 { line-height: 1.15; }
+.section-heading h2 .info-hint,
+.event-section-heading h2 .info-hint,
+.finalize-card h2 .info-hint,
+legend .info-hint { font-family: "DM Sans", sans-serif; }

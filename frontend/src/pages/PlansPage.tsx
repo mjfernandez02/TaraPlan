@@ -58,7 +58,7 @@ export default function PlansPage({
                       : "Date confirmed"
                     : plan.dateMode === "fixed"
                       ? formatDate(plan.fixedDate!)
-                      : `${plan.dates.length} date options`}
+                      : "Open date poll"}
                 </span>
                 <span>
                   {plan.joinedCount}{" "}
