@@ -10,8 +10,26 @@ import {
   getUser,
 } from "../domain.js";
 import { randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  findAuthUserIdInDatabase,
+  findUserInDatabase,
+  updateUserInDatabase,
+  upsertUserInDatabase,
+  isUuid,
+} from "../repositories/planRepository.js";
+import { deleteSupabaseAuthUser, supabaseAuthConfigured } from "../auth.js";
 
 app.get("/health", async () => ({ status: "ok", service: "taraplano-api" }));
+
+app.get("/auth/me", async (request, reply) => {
+  const userId = (request.query as { userId?: unknown }).userId;
+  const user = database && isUuid(userId)
+    ? await findUserInDatabase(userId)
+    : getUser(userId);
+  if (!user) return reply.code(401).send({ error: "Sign in to continue." });
+  return { user };
+});
 
 // Local prototype identity only; replace with a managed auth provider before deployment.
 app.post("/dev/sign-in", async (request, reply) => {
@@ -28,6 +46,10 @@ app.post("/dev/sign-in", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a name and a valid email address." });
+  if (database) {
+    const user = await upsertUserInDatabase(displayName, email);
+    return { user };
+  }
   let user = users.get(emailIndex.get(email) ?? "");
   if (!user) {
     user = { id: randomUUID(), displayName, email };
@@ -39,12 +61,11 @@ app.post("/dev/sign-in", async (request, reply) => {
   return { user };
 });
 
-app.post("/dev/profile", async (request, reply) => {
+app.post("/account/profile", async (request, reply) => {
   const body = bodyOf<{ userId?: unknown; displayName?: unknown }>(request);
-  const user = getUser(body.userId);
   const displayName =
     typeof body.displayName === "string" ? body.displayName.trim() : "";
-  if (!user)
+  if (!isUuid(body.userId))
     return reply
       .code(401)
       .send({ error: "Sign in again before changing your profile." });
@@ -52,17 +73,52 @@ app.post("/dev/profile", async (request, reply) => {
     return reply.code(400).send({
       error: "Your display name must be between 2 and 80 characters.",
     });
-  user.displayName = displayName;
-  return { user };
-});
-
-app.post("/dev/account/delete", async (request, reply) => {
-  const body = bodyOf<{ userId?: unknown }>(request);
+  if (database) {
+    const user = await updateUserInDatabase(body.userId, displayName);
+    if (!user)
+      return reply
+        .code(401)
+        .send({ error: "Sign in again before changing your profile." });
+    return { user };
+  }
   const user = getUser(body.userId);
   if (!user)
     return reply
       .code(401)
+      .send({ error: "Sign in again before changing your profile." });
+  user.displayName = displayName;
+  return { user };
+});
+
+app.post("/account/delete", async (request, reply) => {
+  const body = bodyOf<{ userId?: unknown }>(request);
+  const user = database && isUuid(body.userId)
+    ? await findUserInDatabase(body.userId)
+    : getUser(body.userId);
+  if (!user)
+    return reply
+      .code(401)
       .send({ error: "Sign in again before deleting this demo account." });
+
+  if (database) {
+    if (supabaseAuthConfigured) {
+      const authUserId = await findAuthUserIdInDatabase(user.id);
+      if (!authUserId)
+        return reply.code(409).send({ error: "This account is not linked to Supabase Auth." });
+      try {
+        await deleteSupabaseAuthUser(authUserId);
+      } catch (error) {
+        request.log.error({ err: error }, "Could not delete the Supabase Auth account");
+        return reply.code(503).send({
+          error: "Account deletion is not fully configured. Ask the organizer to set the backend service key.",
+        });
+      }
+    }
+    await database.query("DELETE FROM app_users WHERE id = $1", [user.id]);
+    users.delete(user.id);
+    emailIndex.delete(user.email);
+    return { deleted: true };
+  }
 
   for (const [planId, plan] of plans) {
     if (!plan.memberIds.includes(user.id)) continue;
