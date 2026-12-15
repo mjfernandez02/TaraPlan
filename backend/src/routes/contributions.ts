@@ -2,6 +2,24 @@
 import { app } from "../app.js";
 import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
+import { database } from "../database.js";
+import {
+  findPlanInDatabase,
+  findProofInDatabase,
+  findUserInDatabase,
+  isUuid,
+  saveContributionInDatabase,
+} from "../repositories/planRepository.js";
+
+async function resolveUser(userId: unknown) {
+  if (!database) return getUser(userId);
+  return isUuid(userId) ? findUserInDatabase(userId) : undefined;
+}
+
+async function resolvePlan(planId: string): Promise<Plan | undefined> {
+  if (!database) return plans.get(planId);
+  return isUuid(planId) ? findPlanInDatabase(planId) : undefined;
+}
 
 app.post("/plans/:planId/contribution", async (request, reply) => {
   const { planId } = request.params as { planId: string };
@@ -13,8 +31,8 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
     proofDataUrl?: unknown;
     proofImageName?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -49,7 +67,9 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
   const previous = plan.contributions.get(memberId);
   let proofDataUrl = previous?.proofDataUrl;
   let proofImageName = previous?.proofImageName;
-  if (body.proofDataUrl === null || body.proofDataUrl === "") {
+  let proof: { name: string; contentType: string; bytes: Buffer } | undefined;
+  const removeProof = body.proofDataUrl === null || body.proofDataUrl === "";
+  if (removeProof) {
     proofDataUrl = undefined;
     proofImageName = undefined;
   } else if (body.proofDataUrl !== undefined) {
@@ -70,6 +90,28 @@ app.post("/plans/:planId/contribution", async (request, reply) => {
       typeof body.proofImageName === "string"
         ? body.proofImageName.replace(/[\\/<>:"|?*]/g, "").slice(0, 120)
         : "Payment proof";
+    const mime = /^data:(image\/(?:png|jpeg|webp));base64,/.exec(body.proofDataUrl)?.[1];
+    if (!mime)
+      return reply.code(400).send({ error: "Upload a PNG, JPEG, or WebP image." });
+    proof = {
+      name: proofImageName,
+      contentType: mime,
+      bytes: Buffer.from(encodedImage, "base64"),
+    };
+  }
+  if (database) {
+    const result = await saveContributionInDatabase({
+      planId,
+      userId: user.id,
+      memberId,
+      amount: body.amount,
+      status: body.status,
+      ...(proof ? { proof } : {}),
+      removeProof,
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
   }
   plan.contributions.set(memberId, {
     amount: body.amount,
@@ -89,14 +131,22 @@ app.get(
       memberId: string;
     };
     const { viewerId } = request.query as { viewerId?: string };
-    const user = getUser(viewerId);
-    const plan = plans.get(planId);
+    const user = await resolveUser(viewerId);
+    const plan = await resolvePlan(planId);
     if (!user) return reply.code(401).send({ error: "Sign in to view proof." });
     if (!plan) return reply.code(404).send({ error: "Plan not found." });
     if (!plan.memberIds.includes(user.id) || !plan.memberIds.includes(memberId))
       return reply
         .code(403)
         .send({ error: "Join the plan to view its payment updates." });
+    if (database) {
+      if (!isUuid(memberId))
+        return reply.code(404).send({ error: "No proof photo was added." });
+      const proof = await findProofInDatabase(planId, memberId);
+      if (!proof)
+        return reply.code(404).send({ error: "No proof photo was added." });
+      return proof;
+    }
     const contribution = plan.contributions.get(memberId);
     if (!contribution?.proofDataUrl)
       return reply.code(404).send({ error: "No proof photo was added." });

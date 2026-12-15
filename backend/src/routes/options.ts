@@ -3,6 +3,26 @@ import { app } from "../app.js";
 import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { PlanOption, Plan } from "../domain.js";
 import { randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  addOptionInDatabase,
+  deleteOptionInDatabase,
+  editOptionInDatabase,
+  findPlanInDatabase,
+  findUserInDatabase,
+  isUuid,
+  voteForOptionInDatabase,
+} from "../repositories/planRepository.js";
+
+async function resolveUser(userId: unknown) {
+  if (!database) return getUser(userId);
+  return isUuid(userId) ? findUserInDatabase(userId) : undefined;
+}
+
+async function resolvePlan(planId: string): Promise<Plan | undefined> {
+  if (!database) return plans.get(planId);
+  return isUuid(planId) ? findPlanInDatabase(planId) : undefined;
+}
 
 app.post("/plans/:planId/options", async (request, reply) => {
   const { planId } = request.params as { planId: string };
@@ -13,8 +33,8 @@ app.post("/plans/:planId/options", async (request, reply) => {
     location?: unknown;
     estimatedCostPerPerson?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -68,6 +88,17 @@ app.post("/plans/:planId/options", async (request, reply) => {
     createdById: user.id,
     createdAt: new Date().toISOString(),
   };
+  if (database) {
+    const result = await addOptionInDatabase({
+      planId,
+      userId: user.id,
+      option,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return reply.code(201).send({ plan: publicPlan(result.plan, user.id, true) });
+  }
   plan.options.push(option);
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
 });
@@ -78,8 +109,8 @@ app.post("/plans/:planId/options/:optionId/vote", async (request, reply) => {
     optionId: string;
   };
   const body = bodyOf<{ userId?: unknown; remove?: unknown }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user) return reply.code(401).send({ error: "Sign in before voting." });
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
   if (!plan.memberIds.includes(user.id))
@@ -100,6 +131,20 @@ app.post("/plans/:planId/options/:optionId/vote", async (request, reply) => {
       error:
         "Voting has closed. Ask the organizer if the poll can be reopened.",
     });
+  if (database) {
+    if (!isUuid(optionId))
+      return reply.code(404).send({ error: "That option is no longer available." });
+    const result = await voteForOptionInDatabase({
+      planId,
+      optionId,
+      userId: user.id,
+      remove: body.remove === true,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   if (body.remove === true && plan.optionVotes.get(user.id) === optionId)
     plan.optionVotes.delete(user.id);
   else plan.optionVotes.set(user.id, optionId);
@@ -118,8 +163,8 @@ app.post("/plans/:planId/options/:optionId/edit", async (request, reply) => {
     location?: unknown;
     estimatedCostPerPerson?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -162,6 +207,25 @@ app.post("/plans/:planId/options/:optionId/edit", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a valid estimated cost per person." });
+  if (database) {
+    if (!isUuid(optionId))
+      return reply.code(404).send({ error: "That option is no longer available." });
+    const result = await editOptionInDatabase({
+      planId,
+      optionId,
+      userId: user.id,
+      option: {
+        title,
+        description,
+        location,
+        ...(typeof cost === "number" ? { estimatedCostPerPerson: cost } : {}),
+      },
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   option.title = title;
   option.description = description;
   option.location = location;
@@ -176,8 +240,8 @@ app.post("/plans/:planId/options/:optionId/delete", async (request, reply) => {
     optionId: string;
   };
   const body = bodyOf<{ userId?: unknown }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -196,6 +260,19 @@ app.post("/plans/:planId/options/:optionId/delete", async (request, reply) => {
     return reply
       .code(403)
       .send({ error: "Only the option creator or organizer can remove it." });
+  if (database) {
+    if (!isUuid(optionId))
+      return reply.code(404).send({ error: "That option is no longer available." });
+    const result = await deleteOptionInDatabase({
+      planId,
+      optionId,
+      userId: user.id,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   plan.options = plan.options.filter((item) => item.id !== optionId);
   for (const [voterId, votedOptionId] of plan.optionVotes)
     if (votedOptionId === optionId) plan.optionVotes.delete(voterId);

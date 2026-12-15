@@ -1,8 +1,27 @@
 /** Checklist need endpoints. */
 import { app } from "../app.js";
 import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
-import type { Plan } from "../domain.js";
+import type { NeedStatus, Plan } from "../domain.js";
 import { randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  addNeedInDatabase,
+  deleteNeedInDatabase,
+  editNeedInDatabase,
+  findPlanInDatabase,
+  findUserInDatabase,
+  isUuid,
+} from "../repositories/planRepository.js";
+
+async function resolveUser(userId: unknown) {
+  if (!database) return getUser(userId);
+  return isUuid(userId) ? findUserInDatabase(userId) : undefined;
+}
+
+async function resolvePlan(planId: string): Promise<Plan | undefined> {
+  if (!database) return plans.get(planId);
+  return isUuid(planId) ? findPlanInDatabase(planId) : undefined;
+}
 
 app.post("/plans/:planId/needs", async (request, reply) => {
   const { planId } = request.params as { planId: string };
@@ -13,8 +32,8 @@ app.post("/plans/:planId/needs", async (request, reply) => {
     responsibleId?: unknown;
     status?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -39,11 +58,11 @@ app.post("/plans/:planId/needs", async (request, reply) => {
     plan.memberIds.includes(body.responsibleId)
       ? body.responsibleId
       : undefined;
-  const status =
+  const status: NeedStatus =
     body.status === "offered" || body.status === "covered"
       ? body.status
       : "needed";
-  plan.needs.push({
+  const need = {
     id: randomUUID(),
     title,
     details,
@@ -51,7 +70,14 @@ app.post("/plans/:planId/needs", async (request, reply) => {
     status,
     createdById: user.id,
     createdAt: new Date().toISOString(),
-  });
+  };
+  if (database) {
+    const result = await addNeedInDatabase({ planId, userId: user.id, need });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return reply.code(201).send({ plan: publicPlan(result.plan, user.id, true) });
+  }
+  plan.needs.push(need);
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
 });
 
@@ -67,8 +93,8 @@ app.post("/plans/:planId/needs/:needId/edit", async (request, reply) => {
     responsibleId?: unknown;
     status?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply.code(401).send({ error: "Sign in before editing this item." });
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
@@ -91,6 +117,32 @@ app.post("/plans/:planId/needs/:needId/edit", async (request, reply) => {
     return reply.code(400).send({
       error: "Enter a checklist title and keep details under 300 characters.",
     });
+  if (database) {
+    if (!isUuid(needId))
+      return reply.code(404).send({ error: "This checklist item no longer exists." });
+    const responsibleId =
+      body.responsibleId === ""
+        ? null
+        : typeof body.responsibleId === "string" && plan.memberIds.includes(body.responsibleId)
+          ? body.responsibleId
+          : undefined;
+    const status: NeedStatus | undefined =
+      body.status === "needed" || body.status === "offered" || body.status === "covered"
+        ? body.status
+        : undefined;
+    const result = await editNeedInDatabase({
+      planId,
+      needId,
+      userId: user.id,
+      title,
+      details,
+      ...(responsibleId !== undefined ? { responsibleId } : {}),
+      ...(status !== undefined ? { status } : {}),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   if (body.responsibleId === "") delete item.responsibleId;
   else if (
     typeof body.responsibleId === "string" &&
@@ -114,8 +166,8 @@ app.post("/plans/:planId/needs/:needId/delete", async (request, reply) => {
     needId: string;
   };
   const body = bodyOf<{ userId?: unknown }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -134,6 +186,14 @@ app.post("/plans/:planId/needs/:needId/delete", async (request, reply) => {
     return reply.code(403).send({
       error: "Only its creator or the organizer can delete this item.",
     });
+  if (database) {
+    if (!isUuid(needId))
+      return reply.code(404).send({ error: "This checklist item no longer exists." });
+    const result = await deleteNeedInDatabase({ planId, needId, userId: user.id });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   plan.needs = plan.needs.filter((entry) => entry.id !== needId);
   return { plan: publicPlan(plan, user.id, true) };
 });

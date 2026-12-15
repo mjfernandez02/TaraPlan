@@ -3,6 +3,25 @@ import { app } from "../app.js";
 import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  addCostInDatabase,
+  deleteCostInDatabase,
+  editCostInDatabase,
+  findPlanInDatabase,
+  findUserInDatabase,
+  isUuid,
+} from "../repositories/planRepository.js";
+
+async function resolveUser(userId: unknown) {
+  if (!database) return getUser(userId);
+  return isUuid(userId) ? findUserInDatabase(userId) : undefined;
+}
+
+async function resolvePlan(planId: string): Promise<Plan | undefined> {
+  if (!database) return plans.get(planId);
+  return isUuid(planId) ? findPlanInDatabase(planId) : undefined;
+}
 
 app.post("/plans/:planId/costs", async (request, reply) => {
   const { planId } = request.params as { planId: string };
@@ -11,8 +30,8 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     title?: unknown;
     amount?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply.code(401).send({ error: "Sign in before adding a cost." });
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
@@ -37,13 +56,20 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a cost name and a valid PHP amount." });
-  plan.costs.push({
+  const costItem = {
     id: randomUUID(),
     title,
     amount,
     createdById: user.id,
     createdAt: new Date().toISOString(),
-  });
+  };
+  if (database) {
+    const result = await addCostInDatabase({ planId, userId: user.id, cost: costItem });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return reply.code(201).send({ plan: publicPlan(result.plan, user.id, true) });
+  }
+  plan.costs.push(costItem);
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
 });
 
@@ -57,8 +83,8 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     title?: unknown;
     amount?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply.code(401).send({ error: "Sign in before editing this cost." });
   if (!plan) return reply.code(404).send({ error: "Plan not found." });
@@ -86,6 +112,16 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a cost name and a valid PHP amount." });
+  if (database) {
+    if (!isUuid(costId))
+      return reply.code(404).send({ error: "This cost no longer exists." });
+    const result = await editCostInDatabase({
+      planId, costId, userId: user.id, title, amount,
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   item.title = title;
   item.amount = amount;
   return { plan: publicPlan(plan, user.id, true) };
@@ -97,8 +133,8 @@ app.post("/plans/:planId/costs/:costId/delete", async (request, reply) => {
     costId: string;
   };
   const body = bodyOf<{ userId?: unknown }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = await resolveUser(body.userId);
+  const plan = await resolvePlan(planId);
   if (!user)
     return reply
       .code(401)
@@ -115,6 +151,14 @@ app.post("/plans/:planId/costs/:costId/delete", async (request, reply) => {
     return reply.code(403).send({
       error: "Only its creator or the organizer can delete this cost.",
     });
+  if (database) {
+    if (!isUuid(costId))
+      return reply.code(404).send({ error: "This cost no longer exists." });
+    const result = await deleteCostInDatabase({ planId, costId, userId: user.id });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   plan.costs = plan.costs.filter((entry) => entry.id !== costId);
   return { plan: publicPlan(plan, user.id, true) };
 });

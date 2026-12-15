@@ -3,6 +3,19 @@ import { app } from "../app.js";
 import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  createPlanInDatabase,
+  deletePlanInDatabase,
+  editFinalEventInDatabase,
+  finalizePlanInDatabase,
+  findPlanByInviteInDatabase,
+  findPlanInDatabase,
+  findUserInDatabase,
+  isUuid,
+  listPlansInDatabase,
+  respondToInviteInDatabase,
+} from "../repositories/planRepository.js";
 
 function eventTimeValue(value: string) {
   const match = /^(0?[1-9]|1[0-2]):([0-5][0-9]) (AM|PM)$/i.exec(value);
@@ -26,7 +39,11 @@ app.post("/plans", async (request, reply) => {
     fixedDate?: unknown;
     votingDeadline?: unknown;
   }>(request);
-  const user = getUser(body.userId);
+  const user = database && isUuid(body.userId)
+    ? await findUserInDatabase(body.userId)
+    : database
+      ? undefined
+      : getUser(body.userId);
   if (!user)
     return reply.code(401).send({ error: "Sign in before creating a plan." });
   const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -61,6 +78,20 @@ app.post("/plans", async (request, reply) => {
       .code(400)
       .send({ error: "The voting deadline must be today or later." });
 
+  if (database) {
+    const plan = await createPlanInDatabase({
+      ownerId: user.id,
+      title,
+      note,
+      dateMode: body.dateMode,
+      ...(body.dateMode === "fixed" ? { fixedDate: body.fixedDate as string } : {}),
+      ...(validDate(body.votingDeadline)
+        ? { votingDeadline: body.votingDeadline }
+        : {}),
+    });
+    return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
+  }
+
   const plan: Plan = {
     id: randomUUID(),
     title,
@@ -93,8 +124,17 @@ app.post("/plans", async (request, reply) => {
 
 app.get("/plans", async (request, reply) => {
   const { userId } = request.query as { userId?: string };
-  if (!getUser(userId))
+  const user = database && isUuid(userId)
+    ? await findUserInDatabase(userId)
+    : database
+      ? undefined
+      : getUser(userId);
+  if (!user)
     return reply.code(401).send({ error: "Sign in to view your plans." });
+  if (database) {
+    const plans = await listPlansInDatabase(user.id);
+    return { plans: plans.map((plan) => publicPlan(plan, user.id, true)) };
+  }
   const list = [...plans.values()]
     .filter((plan) => plan.memberIds.includes(userId!))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -105,21 +145,37 @@ app.get("/plans", async (request, reply) => {
 app.get("/plans/:planId", async (request, reply) => {
   const { planId } = request.params as { planId: string };
   const { userId } = request.query as { userId?: string };
-  const plan = plans.get(planId);
-  if (!plan) return reply.code(404).send({ error: "Plan not found." });
-  if (!getUser(userId))
+  const user = database && isUuid(userId)
+    ? await findUserInDatabase(userId)
+    : database
+      ? undefined
+      : getUser(userId);
+  if (!user)
     return reply.code(401).send({ error: "Sign in to view this plan." });
-  if (!plan.memberIds.includes(userId!))
+  if (database && !isUuid(planId))
+    return reply.code(404).send({ error: "Plan not found." });
+  const plan = database
+    ? await findPlanInDatabase(planId)
+    : plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (!plan.memberIds.includes(user.id))
     return reply
       .code(403)
       .send({ error: "Join this plan to see its details." });
-  return { plan: publicPlan(plan, userId, true) };
+  return { plan: publicPlan(plan, user.id, true) };
 });
 
 app.get("/invites/:token", async (request, reply) => {
   const { token } = request.params as { token: string };
   const { userId } = request.query as { userId?: string };
-  const plan = [...plans.values()].find((item) => item.inviteToken === token);
+  const viewer = database && isUuid(userId)
+    ? await findUserInDatabase(userId)
+    : database
+      ? undefined
+      : getUser(userId);
+  const plan = database
+    ? await findPlanByInviteInDatabase(token)
+    : [...plans.values()].find((item) => item.inviteToken === token);
   if (!plan)
     return reply.code(404).send({
       error:
@@ -129,14 +185,18 @@ app.get("/invites/:token", async (request, reply) => {
     inviteToken: _inviteToken,
     myAvailability: _myAvailability,
     ...preview
-  } = publicPlan(plan, getUser(userId)?.id);
+  } = publicPlan(plan, viewer?.id);
   return { plan: preview };
 });
 
 app.post("/invites/:token/respond", async (request, reply) => {
   const { token } = request.params as { token: string };
   const body = bodyOf<{ userId?: unknown; response?: unknown }>(request);
-  const user = getUser(body.userId);
+  const user = database && isUuid(body.userId)
+    ? await findUserInDatabase(body.userId)
+    : database
+      ? undefined
+      : getUser(body.userId);
   if (!user)
     return reply
       .code(401)
@@ -145,6 +205,25 @@ app.post("/invites/:token/respond", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Choose whether to join or decline this invitation." });
+  if (database) {
+    if (!isUuid(user.id))
+      return reply.code(401).send({ error: "Sign in before responding to this invitation." });
+    const invitePlan = await findPlanByInviteInDatabase(token);
+    if (!invitePlan)
+      return reply.code(404).send({
+        error: "This invite link is unavailable. Ask the organizer for a new link.",
+      });
+    if (user.id === invitePlan.ownerId && body.response === "declined")
+      return reply.code(400).send({ error: "The organizer cannot decline their own plan." });
+    const result = await respondToInviteInDatabase(
+      invitePlan.id,
+      user.id,
+      body.response,
+    );
+    if (!result.plan)
+      return reply.code(404).send({ error: "This invite link is unavailable. Ask the organizer for a new link." });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   const plan = [...plans.values()].find((item) => item.inviteToken === token);
   if (!plan)
     return reply.code(404).send({
@@ -177,8 +256,12 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     eventTime?: unknown;
     eventLocation?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = database
+    ? isUuid(body.userId) ? await findUserInDatabase(body.userId) : undefined
+    : getUser(body.userId);
+  const plan = database
+    ? isUuid(planId) ? await findPlanInDatabase(planId) : undefined
+    : plans.get(planId);
   if (!user)
     return reply
       .code(401)
@@ -229,8 +312,9 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Choose a valid time with AM or PM." });
+  const finalEventTime = eventTime ? eventTimeValue(eventTime) : undefined;
   if (plan.dateMode === "poll") {
-    const votedTime = eventTimeValue(eventTime);
+    const votedTime = finalEventTime;
     if (!votedTime || !plan.timeSuggestions.includes(votedTime))
       return reply.code(400).send({ error: "Choose a suggested time." });
     if (
@@ -244,11 +328,26 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Keep the event location under 160 characters." });
+  const finalLocation = eventLocation || option.location;
+  if (database) {
+    if (!isUuid(optionId))
+      return reply.code(400).send({ error: "Choose a plan idea from the group vote." });
+    const result = await finalizePlanInDatabase({
+      planId,
+      userId: user.id,
+      date: body.date,
+      optionId,
+      ...(finalEventTime ? { eventTime: finalEventTime } : {}),
+      ...(finalLocation ? { eventLocation: finalLocation } : {}),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   plan.finalDate = body.date;
   plan.finalOptionId = optionId;
   if (eventTime) plan.eventTime = eventTime;
   else delete plan.eventTime;
-  const finalLocation = eventLocation || option?.location;
   if (finalLocation) plan.eventLocation = finalLocation;
   else delete plan.eventLocation;
   plan.finalizedAt = new Date().toISOString();
@@ -258,8 +357,12 @@ app.post("/plans/:planId/finalize", async (request, reply) => {
 app.post("/plans/:planId/delete", async (request, reply) => {
   const { planId } = request.params as { planId: string };
   const body = bodyOf<{ userId?: unknown }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = database
+    ? isUuid(body.userId) ? await findUserInDatabase(body.userId) : undefined
+    : getUser(body.userId);
+  const plan = database
+    ? isUuid(planId) ? await findPlanInDatabase(planId) : undefined
+    : plans.get(planId);
   if (!user)
     return reply
       .code(401)
@@ -272,6 +375,12 @@ app.post("/plans/:planId/delete", async (request, reply) => {
     return reply
       .code(403)
       .send({ error: "Only the event owner can delete this event." });
+  if (database) {
+    const result = await deletePlanInDatabase({ planId, userId: user.id });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return result;
+  }
   plans.delete(planId);
   return { deleted: true };
 });
@@ -283,8 +392,12 @@ app.post("/plans/:planId/event/edit", async (request, reply) => {
     eventTime?: unknown;
     eventLocation?: unknown;
   }>(request);
-  const user = getUser(body.userId);
-  const plan = plans.get(planId);
+  const user = database
+    ? isUuid(body.userId) ? await findUserInDatabase(body.userId) : undefined
+    : getUser(body.userId);
+  const plan = database
+    ? isUuid(planId) ? await findPlanInDatabase(planId) : undefined
+    : plans.get(planId);
   if (!user)
     return reply
       .code(401)
@@ -306,10 +419,22 @@ app.post("/plans/:planId/event/edit", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Choose a valid time with AM or PM." });
+  const finalEventTime = eventTime ? eventTimeValue(eventTime) : undefined;
   if (eventLocation.length > 160)
     return reply
       .code(400)
       .send({ error: "Keep the event location under 160 characters." });
+  if (database) {
+    const result = await editFinalEventInDatabase({
+      planId,
+      userId: user.id,
+      ...(finalEventTime ? { eventTime: finalEventTime } : {}),
+      ...(eventLocation ? { eventLocation } : {}),
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
   if (eventTime) plan.eventTime = eventTime;
   else delete plan.eventTime;
   if (eventLocation) plan.eventLocation = eventLocation;

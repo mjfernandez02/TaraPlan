@@ -12,11 +12,53 @@ import {
 } from "../domain.js";
 import type { Group, Expense } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
+import { database } from "../database.js";
+import {
+  createGroupExpenseInDatabase,
+  createGroupInDatabase,
+  findGroupInDatabase,
+  findUserInDatabase,
+  isUuid,
+  joinGroupInDatabase,
+  listGroupExpensesInDatabase,
+  listGroupsInDatabase,
+} from "../repositories/planRepository.js";
+
+async function resolveUser(userId: unknown) {
+  if (!database) return getUser(userId);
+  return isUuid(userId) ? findUserInDatabase(userId) : undefined;
+}
+
+async function resolveGroupForMember(
+  groupId: string,
+  userId: string,
+): Promise<{ group: Group } | { status: 403 | 404; error: string }> {
+  if (!database) {
+    const access = groupForUser(groupId, userId);
+    if ("error" in access)
+      return {
+        status: access.status === 403 ? 403 : 404,
+        error: access.error,
+      };
+    return { group: access.group };
+  }
+  if (!isUuid(groupId)) return { status: 404, error: "Group not found." };
+  const group = await findGroupInDatabase(groupId);
+  if (!group) return { status: 404, error: "Group not found." };
+  if (!group.memberIds.includes(userId))
+    return { status: 403, error: "You are not a member of this group." };
+  return { group };
+}
 
 app.get("/groups", async (request, reply) => {
   const userId = (request.query as { userId?: string }).userId;
-  if (!getUser(userId))
+  const user = await resolveUser(userId);
+  if (!user)
     return reply.code(401).send({ error: "Sign in to view your groups." });
+  if (database) {
+    const groupList = await listGroupsInDatabase(user.id);
+    return { groups: groupList.map(publicGroup).sort((a, b) => a.name.localeCompare(b.name)) };
+  }
   return {
     groups: [...groups.values()]
       .filter((group) => hasMember(group, userId!))
@@ -29,7 +71,7 @@ app.post("/groups", async (request, reply) => {
   const body = bodyOf<{ userId?: unknown; name?: unknown; currency?: unknown }>(
     request,
   );
-  const user = getUser(body.userId);
+  const user = await resolveUser(body.userId);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const currency = typeof body.currency === "string" ? body.currency : "PHP";
   if (!user)
@@ -49,13 +91,17 @@ app.post("/groups", async (request, reply) => {
     memberIds: [user.id],
     createdAt: new Date().toISOString(),
   };
+  if (database) {
+    const saved = await createGroupInDatabase(group);
+    return reply.code(201).send({ group: publicGroup(saved) });
+  }
   groups.set(group.id, group);
   return reply.code(201).send({ group: publicGroup(group) });
 });
 
 app.post("/groups/join", async (request, reply) => {
   const body = bodyOf<{ userId?: unknown; inviteCode?: unknown }>(request);
-  const user = getUser(body.userId);
+  const user = await resolveUser(body.userId);
   const code =
     typeof body.inviteCode === "string"
       ? body.inviteCode.trim().toUpperCase()
@@ -63,6 +109,12 @@ app.post("/groups/join", async (request, reply) => {
   if (!user)
     return reply.code(401).send({ error: "Sign in before joining a group." });
   if (!code) return reply.code(400).send({ error: "Enter the invite code." });
+  if (database) {
+    const result = await joinGroupInDatabase({ inviteCode: code, userId: user.id });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { group: publicGroup(result.group) };
+  }
   const group = [...groups.values()].find((item) => item.inviteCode === code);
   if (!group)
     return reply.code(404).send({
@@ -75,11 +127,21 @@ app.post("/groups/join", async (request, reply) => {
 app.get("/groups/:groupId/expenses", async (request, reply) => {
   const { groupId } = request.params as { groupId: string };
   const { userId } = request.query as { userId?: string };
-  if (!getUser(userId))
+  const user = await resolveUser(userId);
+  if (!user)
     return reply.code(401).send({ error: "Sign in to view expenses." });
-  const access = groupForUser(groupId, userId!);
+  const access = await resolveGroupForMember(groupId, user.id);
   if ("error" in access)
     return reply.code(access.status ?? 500).send({ error: access.error });
+  if (database) {
+    const list = await listGroupExpensesInDatabase(groupId);
+    return {
+      expenses: list.map((expense) => ({
+        ...expense,
+        paidByName: users.get(expense.paidBy)?.displayName ?? "Unknown",
+      })),
+    };
+  }
   const list = expenses
     .filter((expense) => expense.groupId === groupId)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -98,10 +160,10 @@ app.post("/groups/:groupId/expenses", async (request, reply) => {
     note?: unknown;
     amount?: unknown;
   }>(request);
-  const user = getUser(body.userId);
+  const user = await resolveUser(body.userId);
   if (!user)
     return reply.code(401).send({ error: "Sign in before adding an expense." });
-  const access = groupForUser(groupId, user.id);
+  const access = await resolveGroupForMember(groupId, user.id);
   if ("error" in access)
     return reply.code(access.status ?? 500).send({ error: access.error });
   const note = typeof body.note === "string" ? body.note.trim() : "";
@@ -138,6 +200,10 @@ app.post("/groups/:groupId/expenses", async (request, reply) => {
       amountCentavos: evenShare + (index < extraCentavos ? 1 : 0),
     })),
   };
+  if (database) {
+    await createGroupExpenseInDatabase(expense);
+    return reply.code(201).send({ expense });
+  }
   expenses.push(expense);
   return reply.code(201).send({ expense });
 });
@@ -145,13 +211,17 @@ app.post("/groups/:groupId/expenses", async (request, reply) => {
 app.get("/groups/:groupId/balances", async (request, reply) => {
   const { groupId } = request.params as { groupId: string };
   const { userId } = request.query as { userId?: string };
-  if (!getUser(userId))
+  const user = await resolveUser(userId);
+  if (!user)
     return reply.code(401).send({ error: "Sign in to view balances." });
-  const access = groupForUser(groupId, userId!);
+  const access = await resolveGroupForMember(groupId, user.id);
   if ("error" in access)
     return reply.code(access.status ?? 500).send({ error: access.error });
+  const expenseList = database
+    ? await listGroupExpensesInDatabase(groupId)
+    : expenses.filter((item) => item.groupId === groupId);
   const nets = new Map(access.group.memberIds.map((id) => [id, 0]));
-  for (const expense of expenses.filter((item) => item.groupId === groupId)) {
+  for (const expense of expenseList) {
     nets.set(
       expense.paidBy,
       (nets.get(expense.paidBy) ?? 0) + expense.amountCentavos,

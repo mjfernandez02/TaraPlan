@@ -43,6 +43,8 @@ export type CostItem = {
   id: string;
   title: string;
   amount: number;
+  responsibleId?: string;
+  status?: "planned" | "paid";
   createdById: string;
   createdAt: string;
 };
@@ -162,6 +164,9 @@ export function publicPlan(
     costs: plan.costs.map((item) => ({
       ...item,
       createdByName: users.get(item.createdById)?.displayName ?? "Group member",
+      responsibleName: item.responsibleId
+        ? users.get(item.responsibleId)?.displayName
+        : undefined,
     })),
     contributions: [...plan.contributions.entries()]
       .filter(([userId]) => plan.memberIds.includes(userId))
