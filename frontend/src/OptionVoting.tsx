@@ -4,12 +4,13 @@ import OptionVotingDialog, {
   type OptionDialogState,
 } from "./components/OptionVotingDialog";
 import InfoHint from "./components/InfoHint";
+import { authFetch } from "./api";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 type Dialog = OptionDialogState;
 
 async function send<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await authFetch(`${API}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

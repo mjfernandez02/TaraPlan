@@ -7,6 +7,7 @@ import type {
   User,
 } from "../planTypes";
 import useContributionActions from "./useContributionActions";
+import { authFetch } from "../api";
 
 type Dialog =
   | "event"
@@ -47,7 +48,7 @@ type Props = {
 };
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 async function send<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await authFetch(`${API}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

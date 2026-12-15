@@ -11,6 +11,7 @@ import PlanPage from "./pages/PlanPage";
 import PlansPage from "./pages/PlansPage";
 import SignInPage from "./pages/SignInPage";
 import type { Plan, User } from "./planTypes";
+import { supabase } from "./supabase";
 
 export default function App() {
   const app = useAppController();
@@ -37,8 +38,6 @@ export default function App() {
   };
   const updateUser = (user: User) => {
     app.setUser(user);
-    localStorage.setItem("taraplano-demo-user", JSON.stringify(user));
-    localStorage.setItem("ambagan-demo-user", JSON.stringify(user));
   };
 
   if (app.screen === "signin")
@@ -87,6 +86,7 @@ export default function App() {
     );
 
   const deleteAccount = () => {
+    void supabase?.auth.signOut();
     app.setUser(null);
     app.setPlans([]);
     app.setActivePlan(null);
@@ -97,6 +97,7 @@ export default function App() {
   };
   const signOut = () => {
     app.setConfirmLogout(false);
+    void supabase?.auth.signOut();
     app.setUser(null);
     localStorage.removeItem("taraplano-demo-user");
     localStorage.removeItem("ambagan-demo-user");

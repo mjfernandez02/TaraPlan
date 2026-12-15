@@ -1,5 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react";
 import type { Contribution, Plan, User } from "../planTypes";
+import { authFetch } from "../api";
 
 type Dialog =
   | "event"
@@ -31,7 +32,7 @@ type Props = {
 };
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 async function send<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await authFetch(`${API}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -139,7 +140,7 @@ export default function useContributionActions({
   async function viewProof(item: Contribution) {
     setBusy(true);
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API}/plans/${plan.id}/contributions/${item.userId}/proof?viewerId=${encodeURIComponent(user.id)}`,
       );
       const data = await response.json().catch(() => ({}));

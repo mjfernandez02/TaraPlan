@@ -44,11 +44,11 @@ export default function SignInPage({
             />
           </label>
           <button className="button primary full" disabled={loading}>
-            {loading ? "One moment…" : "Continue"} <span>→</span>
+            {loading ? "Sending link…" : "Email me a sign-in link"} <span>→</span>
           </button>
         </form>
         <small>
-          This prototype uses local demo sign-in. No password is needed.
+          We’ll email you a secure, one-time link. No password needed.
         </small>
       </section>
       {notice && <Toast text={notice} />}

@@ -4,6 +4,7 @@ import FinalizeDialogs from "./components/FinalizeDialogs";
 import InfoHint from "./components/InfoHint";
 import SelectControl from "./components/SelectControl";
 import { parseTimeInput } from "./timeUtils";
+import { authFetch } from "./api";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const formatDate = (date: string) =>
@@ -19,7 +20,7 @@ const displayTime = (time: string) => {
 };
 
 async function send<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
+  const response = await authFetch(`${API}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

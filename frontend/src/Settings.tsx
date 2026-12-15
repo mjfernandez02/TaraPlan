@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { User } from "./planTypes";
-
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+import { postJson, request } from "./api";
 
 export default function Settings({
   user,
@@ -32,15 +31,11 @@ export default function Settings({
     event.preventDefault();
     setBusy(true);
     try {
-      const response = await fetch(`${API}/dev/profile`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, displayName: name }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not update your profile.");
-      onUserChange(data.user as User);
+      const data = await request<{ user: User }>(
+        "/account/profile",
+        postJson({ userId: user.id, displayName: name }),
+      );
+      onUserChange(data.user);
       notify("Your display name has been updated.");
     } catch (error) {
       notify(
@@ -56,14 +51,10 @@ export default function Settings({
   async function deleteAccount() {
     setBusy(true);
     try {
-      const response = await fetch(`${API}/dev/account/delete`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(data.error ?? "Could not delete this demo account.");
+      await request<{ deleted: true }>(
+        "/account/delete",
+        postJson({ userId: user.id }),
+      );
       setDeleteOpen(false);
       onDeleteAccount();
     } catch (error) {
@@ -114,7 +105,7 @@ export default function Settings({
             <input value={user.email} readOnly disabled />
           </label>
           <p className="settings-note">
-            Email changes aren’t available in this local demo sign-in.
+            Email changes aren’t available yet.
           </p>
           <button
             className="button primary"
@@ -130,7 +121,7 @@ export default function Settings({
             </span>
             <div>
               <h2>Delete account</h2>
-              <p>Remove this demo profile and its TaraPlano data.</p>
+              <p>Remove your profile and its TaraPlano data.</p>
             </div>
           </div>
           <p>
@@ -142,13 +133,12 @@ export default function Settings({
             className="button remove-option"
             onClick={() => setDeleteOpen(true)}
           >
-            Delete demo account
+            Delete account
           </button>
         </section>
       </div>
       <p className="settings-prototype">
-        TaraPlano currently uses demo sign-in. This does not delete an external
-        identity or replace production account deletion.
+        Account access is managed through a secure email sign-in link.
       </p>
       {deleteOpen && (
         <div

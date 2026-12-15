@@ -1,19 +1,33 @@
+import { supabase } from "./supabase";
+
 const localApi = "http://localhost:3001";
 
 // Vite exposes only variables prefixed with VITE_ to browser code.
 export const API_URL =
   import.meta.env.VITE_API_URL?.replace(/\/+$/, "") || localApi;
 
+export async function authFetch(
+  input: RequestInfo | URL,
+  options: RequestInit = {},
+): Promise<Response> {
+  const session = await supabase?.auth.getSession();
+  const accessToken = session?.data.session?.access_token;
+  return fetch(input, {
+    ...options,
+    headers: {
+      ...(options.headers ?? {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+  });
+}
+
 export async function request<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await authFetch(`${API_URL}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers ?? {}),
-    },
+    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {

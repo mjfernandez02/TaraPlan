@@ -7,9 +7,12 @@ import { readDemoUser } from "../demoSession";
 import useNoticeTimeout from "./useNoticeTimeout";
 import useNavigation from "./useNavigation";
 import { redirectToSignIn } from "../signInFlow";
+import { supabase } from "../supabase";
 
 export default function useAppController() {
-  const [user, setUser] = useState<User | null>(readDemoUser);
+  const [user, setUser] = useState<User | null>(() =>
+    supabase || !import.meta.env.DEV ? null : readDemoUser(),
+  );
   const [screen, setScreen] = useState<Screen>("home");
   const navigate = useNavigation(setScreen);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -21,6 +24,39 @@ export default function useAppController() {
   const [afterSignIn, setAfterSignIn] = useState("");
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const subscription = supabase.auth.onAuthStateChange((event, session) => {
+      window.setTimeout(() => {
+        if (event === "SIGNED_OUT" || !session) {
+          setUser(null);
+          return;
+        }
+        if (event !== "SIGNED_IN" && event !== "INITIAL_SESSION") return;
+        void request<{ user: User }>("/auth/me")
+          .then(({ user: signedInUser }) => {
+            if (window.location.pathname === "/auth/callback") {
+              const queryTarget = new URLSearchParams(window.location.search).get("next");
+              const storedTarget = sessionStorage.getItem("taraplano-return-to");
+              const target = queryTarget ?? storedTarget ?? "/plans";
+              const safeTarget = target.startsWith("/") && !target.startsWith("//")
+                ? target
+                : "/plans";
+              sessionStorage.removeItem("taraplano-return-to");
+              window.history.replaceState({}, "", safeTarget);
+            }
+            setUser(signedInUser);
+            setNotice(`Welcome, ${signedInUser.displayName.split(" ")[0]}.`);
+          })
+          .catch((error) => {
+            setUser(null);
+            setNotice(error instanceof Error ? error.message : "Could not finish signing in.");
+          });
+      }, 0);
+    });
+    return () => subscription.data.subscription.unsubscribe();
+  }, []);
 
   const loadInvite = useCallback(async (token: string, userId?: string) => {
     setInviteToken(token);
@@ -113,6 +149,26 @@ export default function useAppController() {
     const form = new FormData(event.currentTarget);
     setLoading(true);
     try {
+      if (supabase) {
+        const email = String(form.get("email") ?? "").trim().toLowerCase();
+        const displayName = String(form.get("name") ?? "").trim();
+        const target = sessionStorage.getItem("taraplano-return-to") ?? "/plans";
+        const callback = new URL("/auth/callback", window.location.origin);
+        callback.searchParams.set("next", target);
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: {
+            emailRedirectTo: callback.toString(),
+            shouldCreateUser: true,
+            data: { display_name: displayName },
+          },
+        });
+        if (error) throw error;
+        setNotice("A sign-in link is on its way. Check your email to continue.");
+        return;
+      }
+      if (!import.meta.env.DEV)
+        throw new Error("Sign-in is not configured yet. Ask the app owner to finish Supabase Auth setup.");
       const result = await request<{ user: User }>(
         "/dev/sign-in",
         json({ displayName: form.get("name"), email: form.get("email") }),
@@ -138,8 +194,10 @@ export default function useAppController() {
       setLoading(false);
     }
   }
-  const requireSignIn = (path = window.location.pathname) =>
+  const requireSignIn = (path = window.location.pathname) => {
+    sessionStorage.setItem("taraplano-return-to", path);
     redirectToSignIn(path, setAfterSignIn, navigate);
+  };
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
