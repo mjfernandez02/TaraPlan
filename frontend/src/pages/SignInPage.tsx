@@ -20,7 +20,7 @@ export default function SignInPage({
       <Brand onClick={onHome} />
       <section className="auth-card">
         <span className="eyebrow">A LITTLE PLANNING GOES A LONG WAY</span>
-        <h1>Welcome to TaraPlan</h1>
+        <h1>Welcome to TaraPlano</h1>
         <p>Sign in to create a plan or respond to your friend’s invitation.</p>
         <form onSubmit={onSignIn}>
           <label>

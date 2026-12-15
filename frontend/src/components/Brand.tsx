@@ -9,7 +9,7 @@ export default function Brand({ onClick }: { onClick: () => void }) {
           <circle cx="30" cy="25" r="4" />
         </svg>
       </span>
-      <span>TaraPlan</span>
+      <span>TaraPlano</span>
     </button>
   );
 }

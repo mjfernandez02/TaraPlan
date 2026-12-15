@@ -118,7 +118,7 @@ export default function useAppController() {
         json({ displayName: form.get("name"), email: form.get("email") }),
       );
       setUser(result.user);
-      localStorage.setItem("taraplan-demo-user", JSON.stringify(result.user));
+      localStorage.setItem("taraplano-demo-user", JSON.stringify(result.user));
       localStorage.setItem("ambagan-demo-user", JSON.stringify(result.user));
       if (afterSignIn) {
         const target = afterSignIn;

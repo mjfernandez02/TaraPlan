@@ -61,7 +61,7 @@ export default function CreatePlanPage({
             {loading ? "Making your plan…" : "Create plan"} <span>→</span>
           </button>
           <p className="form-privacy">
-            TaraPlan helps your group decide. It doesn’t collect or move money.
+            TaraPlano helps your group decide. It doesn’t collect or move money.
           </p>
         </form>
       </div>

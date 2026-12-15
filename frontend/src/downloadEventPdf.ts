@@ -147,7 +147,7 @@ function createLines(plan: Plan): PdfLine[] {
 
   lines.push({ text: "", kind: "body" });
   lines.push({
-    text: "Proof photos are not included. Payment statuses are member updates and are not verified by TaraPlan.",
+    text: "Proof photos are not included. Payment statuses are member updates and are not verified by TaraPlano.",
     kind: "small",
   });
   return lines;
@@ -195,13 +195,13 @@ function pageContent(
   let y = 755;
 
   if (pageNumber === 1) {
-    commands.push("0.88 0.95 0.57 rg BT /F1 11 Tf 48 814 Td (TaraPlan) Tj ET");
+    commands.push("0.88 0.95 0.57 rg BT /F1 11 Tf 48 814 Td (TaraPlano) Tj ET");
     commands.push(
       "0.91 0.95 0.90 rg BT /F1 8 Tf 48 797 Td (FINAL EVENT DETAILS) Tj ET",
     );
   } else {
     commands.push(
-      "0.88 0.95 0.57 rg BT /F1 10 Tf 48 813 Td (TaraPlan - Event details) Tj ET",
+      "0.88 0.95 0.57 rg BT /F1 10 Tf 48 813 Td (TaraPlano - Event details) Tj ET",
     );
   }
 
@@ -224,7 +224,7 @@ function pageContent(
   }
 
   commands.push(`0.85 0.88 0.84 RG 48 42 m 547 42 l S`);
-  commands.push(`BT /F1 8 Tf 48 28 Td (TaraPlan - event plan) Tj ET`);
+  commands.push(`BT /F1 8 Tf 48 28 Td (TaraPlano - event plan) Tj ET`);
   commands.push(`BT /F1 8 Tf 515 28 Td (${pageNumber} / ${pageCount}) Tj ET`);
   return commands.join("\n");
 }
@@ -250,7 +250,7 @@ function makePdf(pages: PdfPage[]): ArrayBuffer {
     );
   });
 
-  let document = "%PDF-1.4\n% TaraPlan event details\n";
+  let document = "%PDF-1.4\n% TaraPlano event details\n";
   const offsets = [0];
   objects.forEach((object, index) => {
     offsets.push(new TextEncoder().encode(document).length);
@@ -279,7 +279,7 @@ export function downloadEventPdf(plan: Plan): void {
     .replace(/^-|-$/g, "")
     .slice(0, 48);
   link.href = url;
-  link.download = `TaraPlan-${safeTitle || "event"}.pdf`;
+  link.download = `TaraPlano-${safeTitle || "event"}.pdf`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

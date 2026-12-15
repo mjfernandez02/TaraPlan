@@ -1,4 +1,4 @@
-# TaraPlan code map
+# TaraPlano code map
 
 This guide points to the main places to look when changing the app. Most files are kept under 300 lines so each one has one clear job.
 

@@ -130,7 +130,7 @@ export default function Settings({
             </span>
             <div>
               <h2>Delete account</h2>
-              <p>Remove this demo profile and its TaraPlan data.</p>
+              <p>Remove this demo profile and its TaraPlano data.</p>
             </div>
           </div>
           <p>
@@ -147,7 +147,7 @@ export default function Settings({
         </section>
       </div>
       <p className="settings-prototype">
-        TaraPlan currently uses demo sign-in. This does not delete an external
+        TaraPlano currently uses demo sign-in. This does not delete an external
         identity or replace production account deletion.
       </p>
       {deleteOpen && (

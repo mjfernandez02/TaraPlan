@@ -112,7 +112,7 @@ export default function EventSections({
               What needs to be paid?{" "}
               <InfoHint>
                 Add each cost separately. Add people and their amounts, payment
-                status, and proof in Group Contributions below. TaraPlan records
+                status, and proof in Group Contributions below. TaraPlano records
                 updates but does not collect, transfer, or verify money.
               </InfoHint>
             </h2>

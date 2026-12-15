@@ -37,7 +37,7 @@ export default function App() {
   };
   const updateUser = (user: User) => {
     app.setUser(user);
-    localStorage.setItem("taraplan-demo-user", JSON.stringify(user));
+    localStorage.setItem("taraplano-demo-user", JSON.stringify(user));
     localStorage.setItem("ambagan-demo-user", JSON.stringify(user));
   };
 
@@ -90,7 +90,7 @@ export default function App() {
     app.setUser(null);
     app.setPlans([]);
     app.setActivePlan(null);
-    localStorage.removeItem("taraplan-demo-user");
+    localStorage.removeItem("taraplano-demo-user");
     localStorage.removeItem("ambagan-demo-user");
     app.navigate("/", "home");
     app.setNotice("The demo account and its plans were deleted.");
@@ -98,7 +98,7 @@ export default function App() {
   const signOut = () => {
     app.setConfirmLogout(false);
     app.setUser(null);
-    localStorage.removeItem("taraplan-demo-user");
+    localStorage.removeItem("taraplano-demo-user");
     localStorage.removeItem("ambagan-demo-user");
     app.navigate("/", "home");
     app.setNotice("You’re signed out.");

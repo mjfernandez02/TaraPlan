@@ -53,7 +53,7 @@ export default function ContributionDialogs({
               : `Edit ${contribution?.displayName ?? "contribution"}`}
             <InfoHint>
               Record the amount this person will pay, their status, and optional
-              proof. Proof photos can be PNG, JPEG, or WebP up to 2 MB. TaraPlan
+              proof. Proof photos can be PNG, JPEG, or WebP up to 2 MB. TaraPlano
               records updates but does not verify payments.
             </InfoHint>
           </h2>
@@ -167,7 +167,7 @@ export default function ContributionDialogs({
             alt="Proof photo shared by a group member"
           />
           <p className="dialog-intro">
-            This photo was shared by a group member. TaraPlan does not verify
+            This photo was shared by a group member. TaraPlano does not verify
             payments.
           </p>
         </>

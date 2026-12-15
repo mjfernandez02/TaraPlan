@@ -1,13 +1,13 @@
 # Create a plan and respond to an invitation
 
-This document describes the first TaraPlan implementation slices: planning setup, invitations, availability, and idea voting. The finalized checklist and shared cost features are later steps.
+This document describes the first TaraPlano implementation slices: planning setup, invitations, availability, and idea voting. The finalized checklist and shared cost features are later steps.
 
 ## Create a plan
 
 1. The organizer enters a plan title and an optional note.
 2. They choose either a flexible date poll or one confirmed date.
 3. A poll uses an open calendar where members can vote for any future dates. The organizer may set a reply deadline.
-4. TaraPlan creates a private invite link. The organizer copies and sends it to the group.
+4. TaraPlano creates a private invite link. The organizer copies and sends it to the group.
 
 ## Respond to an invitation
 

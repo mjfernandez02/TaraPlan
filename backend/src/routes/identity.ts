@@ -11,7 +11,7 @@ import {
 } from "../domain.js";
 import { randomUUID } from "node:crypto";
 
-app.get("/health", async () => ({ status: "ok", service: "taraplan-api" }));
+app.get("/health", async () => ({ status: "ok", service: "taraplano-api" }));
 
 // Local prototype identity only; replace with a managed auth provider before deployment.
 app.post("/dev/sign-in", async (request, reply) => {
