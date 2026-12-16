@@ -40,6 +40,17 @@ export default function App() {
     app.setUser(user);
   };
 
+  if (app.screen === "callback")
+    return (
+      <main className="auth-screen">
+        <section className="auth-card" aria-live="polite">
+          <span className="eyebrow">SECURE SIGN IN</span>
+          <h1>Finishing your sign in…</h1>
+          <p>We’re checking your email link and loading your TaraPlan account.</p>
+        </section>
+      </main>
+    );
+
   if (app.screen === "signin")
     return (
       <SignInPage

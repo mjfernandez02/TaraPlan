@@ -13,7 +13,9 @@ export default function useAppController() {
   const [user, setUser] = useState<User | null>(() =>
     supabase || !import.meta.env.DEV ? null : readDemoUser(),
   );
-  const [screen, setScreen] = useState<Screen>("home");
+  const [screen, setScreen] = useState<Screen>(() =>
+    window.location.pathname === "/auth/callback" ? "callback" : "home",
+  );
   const navigate = useNavigation(setScreen);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [activePlan, setActivePlan] = useState<Plan | null>(null);
@@ -31,6 +33,13 @@ export default function useAppController() {
       window.setTimeout(() => {
         if (event === "SIGNED_OUT" || !session) {
           setUser(null);
+          if (window.location.pathname === "/auth/callback") {
+            window.history.replaceState({}, "", "/signin");
+            setScreen("signin");
+            setNotice(
+              "This sign-in link could not be verified. It may have expired or already been used. Request a fresh link and open it in the same browser.",
+            );
+          }
           return;
         }
         if (event !== "SIGNED_IN" && event !== "INITIAL_SESSION") return;
@@ -51,6 +60,16 @@ export default function useAppController() {
           })
           .catch((error) => {
             setUser(null);
+            if (window.location.pathname === "/auth/callback") {
+              window.history.replaceState({}, "", "/signin");
+              setScreen("signin");
+              setNotice(
+                error instanceof Error
+                  ? `Your email link was verified, but TaraPlan could not load your account: ${error.message}`
+                  : "Your email link was verified, but TaraPlan could not load your account. Please try again shortly.",
+              );
+              return;
+            }
             setNotice(error instanceof Error ? error.message : "Could not finish signing in.");
           });
       }, 0);
@@ -83,6 +102,10 @@ export default function useAppController() {
   useEffect(() => {
     const syncRoute = () => {
       const path = window.location.pathname;
+      if (path === "/auth/callback") {
+        setScreen("callback");
+        return;
+      }
       const token = path.match(/^\/invite\/([^/]+)/)?.[1];
       const planId = path.match(/^\/plans\/([^/]+)/)?.[1];
       const isEvent = Boolean(planId && path.endsWith("/event"));

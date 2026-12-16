@@ -6,4 +6,5 @@ export type Screen =
   | "event"
   | "settings"
   | "invite"
-  | "signin";
+  | "signin"
+  | "callback";
