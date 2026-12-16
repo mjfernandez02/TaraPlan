@@ -54,6 +54,13 @@ export default function useAppController() {
                 : "/plans";
               sessionStorage.removeItem("taraplano-return-to");
               window.history.replaceState({}, "", safeTarget);
+              const targetPath = new URL(safeTarget, window.location.origin).pathname;
+              if (targetPath === "/plans/new") setScreen("create");
+              else if (targetPath === "/settings") setScreen("settings");
+              else if (targetPath.startsWith("/plans/")) setScreen("plans");
+              else if (targetPath.startsWith("/invite/")) setScreen("invite");
+              else if (targetPath === "/plans") setScreen("plans");
+              else setScreen("home");
             }
             setUser(signedInUser);
             setNotice(`Welcome, ${signedInUser.displayName.split(" ")[0]}.`);
