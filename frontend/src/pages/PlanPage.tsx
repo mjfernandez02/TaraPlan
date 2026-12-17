@@ -5,6 +5,7 @@ import OptionVoting from "../OptionVoting";
 import type { Plan, User } from "../planTypes";
 import DateCalendar from "../components/DateCalendar";
 import InfoHint from "../components/InfoHint";
+import SelectControl from "../components/SelectControl";
 import { parseTimeInput } from "../timeUtils";
 
 const displayTime = (time: string) => {
@@ -37,7 +38,10 @@ export default function PlanPage({
   onOpenEvent,
   notify,
 }: Props) {
-  const [suggestedTime, setSuggestedTime] = useState("");
+  const [suggestedHour, setSuggestedHour] = useState("08");
+  const [suggestedMinute, setSuggestedMinute] = useState("00");
+  const [suggestedPeriod, setSuggestedPeriod] = useState<"AM" | "PM">("AM");
+  const suggestedTime = `${suggestedHour}:${suggestedMinute} ${suggestedPeriod}`;
   const selectedTimes = plan.myTimeAvailability ?? [];
   const timeCounts = Object.fromEntries(
     plan.timeAvailabilityCounts.map(({ time, count }) => [time, count]),
@@ -52,14 +56,9 @@ export default function PlanPage({
 
   function submitTimeSuggestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!suggestedTime) return;
     const normalizedTime = parseTimeInput(suggestedTime);
-    if (!normalizedTime) {
-      notify("Enter a valid time, such as 8:30 AM.");
-      return;
-    }
+    if (!normalizedTime) return;
     onSuggestTime(normalizedTime);
-    setSuggestedTime("");
   }
 
   return (
@@ -123,21 +122,54 @@ export default function PlanPage({
                 className="time-suggest-form"
                 onSubmit={submitTimeSuggestion}
               >
-                <label htmlFor="suggest-time">Suggest a time</label>
-                <div>
-                  <input
-                    id="suggest-time"
-                    type="text"
-                    required
-                    inputMode="text"
-                    placeholder="e.g. 8:30 AM"
-                    value={suggestedTime}
-                    onChange={(event) => setSuggestedTime(event.target.value)}
-                    disabled={loading}
-                  />
+                <label>Suggest a time</label>
+                <div className="time-suggest-controls">
+                  <label className="time-suggest-field">
+                    <span>Hour</span>
+                    <SelectControl
+                      value={suggestedHour}
+                      onChange={setSuggestedHour}
+                      disabled={loading}
+                      options={Array.from({ length: 12 }, (_, index) =>
+                        String(index + 1).padStart(2, "0"),
+                      ).map((value) => ({ value, label: value }))}
+                    />
+                  </label>
+                  <span className="time-suggest-colon" aria-hidden="true">:</span>
+                  <label className="time-suggest-field">
+                    <span>Minute</span>
+                    <SelectControl
+                      value={suggestedMinute}
+                      onChange={setSuggestedMinute}
+                      disabled={loading}
+                      options={Array.from({ length: 12 }, (_, index) =>
+                        String(index * 5).padStart(2, "0"),
+                      ).map((value) => ({
+                        value,
+                        label: value,
+                      }))}
+                    />
+                  </label>
+                  <div className="time-suggest-period">
+                    <span>Period</span>
+                    <div role="group" aria-label="AM or PM">
+                      {(["AM", "PM"] as const).map((period) => (
+                        <button
+                          type="button"
+                          key={period}
+                          className={suggestedPeriod === period ? "active" : ""}
+                          aria-pressed={suggestedPeriod === period}
+                          disabled={loading}
+                          onClick={() => setSuggestedPeriod(period)}
+                        >
+                          {period}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <button
                     className="button outline"
-                    disabled={loading || !parseTimeInput(suggestedTime)}
+                    disabled={loading}
                   >
                     Suggest
                   </button>

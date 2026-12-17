@@ -107,7 +107,71 @@
 }
 .time-suggest-form > div {
   display: flex;
+  align-items: end;
   gap: 8px;
+}
+.time-suggest-form .time-suggest-controls {
+  display: grid;
+  grid-template-columns: minmax(58px, 1fr) auto minmax(58px, 1fr) auto auto;
+  align-items: end;
+  gap: 6px;
+}
+.time-suggest-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+.time-suggest-form .time-suggest-field {
+  display: grid;
+  margin: 0;
+}
+.time-suggest-field .select-control-trigger {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: white;
+  font-size: 11px;
+}
+.time-suggest-colon {
+  align-self: center;
+  padding-top: 15px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.time-suggest-period {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+.time-suggest-period > div {
+  display: flex;
+  min-height: 36px;
+  border-radius: 8px;
+  background: #edf2e9;
+}
+.time-suggest-period button {
+  min-width: 35px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--green);
+  font-size: 9px;
+  font-weight: 700;
+}
+.time-suggest-period button.active {
+  background: var(--green);
+  color: white;
+}
+.time-suggest-controls > .button {
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 .time-suggest-form input {
   min-width: 0;
