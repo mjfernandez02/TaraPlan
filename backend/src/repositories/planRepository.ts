@@ -389,6 +389,121 @@ export async function createPlanInDatabase(input: {
   return plan;
 }
 
+/** Updates organizer-controlled plan details before the event is finalized. */
+export async function editPlanInDatabase(input: {
+  planId: string;
+  userId: string;
+  title: string;
+  note: string;
+  dateMode: "poll" | "fixed";
+  fixedDate?: string;
+  votingDeadline?: string;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query<{
+      owner_id: string;
+      date_mode: "poll" | "fixed";
+      fixed_date: Date | string | null;
+      finalized_at: Date | null;
+    }>("SELECT owner_id, date_mode, fixed_date, finalized_at FROM plans WHERE id = $1 FOR UPDATE", [input.planId]);
+    const plan = current.rows[0];
+    if (!plan) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Plan not found." };
+    }
+    if (plan.owner_id !== input.userId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the organizer can edit this plan." };
+    }
+    if (plan.finalized_at) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "A finalized plan cannot be edited here." };
+    }
+
+    await client.query(
+      `UPDATE plans SET title = $2, note = $3, date_mode = $4, fixed_date = $5,
+         voting_deadline = $6, updated_at = now() WHERE id = $1`,
+      [input.planId, input.title, input.note, input.dateMode,
+        input.dateMode === "fixed" ? input.fixedDate ?? null : null,
+        input.dateMode === "poll" ? input.votingDeadline ?? null : null],
+    );
+
+    const fixedDateChanged = input.dateMode === "fixed" &&
+      dateText(plan.fixed_date) !== input.fixedDate;
+    if (plan.date_mode !== input.dateMode || fixedDateChanged) {
+      await client.query("DELETE FROM date_availability WHERE plan_id = $1", [input.planId]);
+      await client.query("DELETE FROM time_availability WHERE plan_id = $1", [input.planId]);
+      await client.query("DELETE FROM plan_dates WHERE plan_id = $1", [input.planId]);
+      if (input.dateMode === "fixed" && input.fixedDate) {
+        await client.query("INSERT INTO plan_dates (plan_id, local_date) VALUES ($1, $2)",
+          [input.planId, input.fixedDate]);
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  return finishPlanMutation(input.planId);
+}
+
+/** Reopens a closed date poll; an omitted deadline leaves it open-ended. */
+export async function reopenPlanPollInDatabase(input: {
+  planId: string;
+  userId: string;
+  votingDeadline?: string;
+  today: string;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query<{
+      owner_id: string;
+      date_mode: "poll" | "fixed";
+      finalized_at: Date | null;
+      voting_deadline: Date | string | null;
+    }>("SELECT owner_id, date_mode, finalized_at, voting_deadline FROM plans WHERE id = $1 FOR UPDATE", [input.planId]);
+    const plan = current.rows[0];
+    if (!plan) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Plan not found." };
+    }
+    if (plan.owner_id !== input.userId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the organizer can reopen this poll." };
+    }
+    if (plan.finalized_at) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "A finalized plan cannot be reopened." };
+    }
+    if (plan.date_mode !== "poll") {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "This plan does not have a date poll." };
+    }
+    if (!plan.voting_deadline || dateText(plan.voting_deadline)! >= input.today) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "This poll is already open." };
+    }
+    await client.query(
+      "UPDATE plans SET voting_deadline = $2, updated_at = now() WHERE id = $1",
+      [input.planId, input.votingDeadline ?? null],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  return finishPlanMutation(input.planId);
+}
+
 export async function listPlansInDatabase(userId: string): Promise<Plan[]> {
   if (!database) return [];
   const result = await database.query<{ plan_id: string }>(

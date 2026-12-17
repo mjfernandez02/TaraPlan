@@ -4,9 +4,12 @@ import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { database } from "../database.js";
+import { todayInAppTimeZone } from "../datePolicy.js";
+import { consumeRateLimit } from "../rateLimit.js";
 import {
   createPlanInDatabase,
   deletePlanInDatabase,
+  editPlanInDatabase,
   editFinalEventInDatabase,
   finalizePlanInDatabase,
   findPlanByInviteInDatabase,
@@ -14,6 +17,7 @@ import {
   findUserInDatabase,
   isUuid,
   listPlansInDatabase,
+  reopenPlanPollInDatabase,
   respondToInviteInDatabase,
 } from "../repositories/planRepository.js";
 
@@ -72,7 +76,7 @@ app.post("/plans", async (request, reply) => {
       .send({ error: "Choose a valid voting deadline or leave it empty." });
   if (
     validDate(body.votingDeadline) &&
-    body.votingDeadline < new Date().toISOString().slice(0, 10)
+    body.votingDeadline < todayInAppTimeZone()
   )
     return reply
       .code(400)
@@ -120,6 +124,109 @@ app.post("/plans", async (request, reply) => {
   };
   plans.set(plan.id, plan);
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
+});
+
+app.post("/plans/:planId/edit", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{
+    userId?: unknown; title?: unknown; note?: unknown; dateMode?: unknown;
+    fixedDate?: unknown; votingDeadline?: unknown;
+  }>(request);
+  const user = database
+    ? isUuid(body.userId) ? await findUserInDatabase(body.userId) : undefined
+    : getUser(body.userId);
+  if (!user) return reply.code(401).send({ error: "Sign in to edit this plan." });
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  if (title.length < 3 || title.length > 100)
+    return reply.code(400).send({ error: "Plan titles must be between 3 and 100 characters." });
+  if (note.length > 500)
+    return reply.code(400).send({ error: "Keep the group note under 500 characters." });
+  if (body.dateMode !== "poll" && body.dateMode !== "fixed")
+    return reply.code(400).send({ error: "Choose a date poll or a fixed date." });
+  if (body.dateMode === "fixed" &&
+      (!validDate(body.fixedDate) || body.fixedDate < todayInAppTimeZone()))
+    return reply.code(400).send({ error: "Choose a valid event date today or later." });
+  if (body.dateMode === "poll" && body.votingDeadline !== undefined &&
+      body.votingDeadline !== "" && !validDate(body.votingDeadline))
+    return reply.code(400).send({ error: "Choose a valid voting deadline or leave it empty." });
+  if (body.dateMode === "poll" && validDate(body.votingDeadline) &&
+      body.votingDeadline < todayInAppTimeZone())
+    return reply.code(400).send({ error: "The voting deadline must be today or later." });
+
+  if (database) {
+    if (!isUuid(planId)) return reply.code(404).send({ error: "Plan not found." });
+    const result = await editPlanInDatabase({
+      planId, userId: user.id, title, note, dateMode: body.dateMode,
+      ...(body.dateMode === "fixed" ? { fixedDate: body.fixedDate as string } : {}),
+      ...(body.dateMode === "poll" && validDate(body.votingDeadline)
+        ? { votingDeadline: body.votingDeadline } : {}),
+    });
+    if ("status" in result) return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
+
+  const plan = plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (plan.ownerId !== user.id)
+    return reply.code(403).send({ error: "Only the organizer can edit this plan." });
+  if (plan.finalizedAt)
+    return reply.code(409).send({ error: "A finalized plan cannot be edited here." });
+  if (plan.dateMode !== body.dateMode) {
+    plan.availability.clear();
+    plan.timeAvailability.clear();
+    plan.dates = [];
+  }
+  plan.title = title;
+  plan.note = note;
+  plan.dateMode = body.dateMode;
+  delete plan.fixedDate;
+  delete plan.votingDeadline;
+  if (body.dateMode === "fixed") {
+    plan.fixedDate = body.fixedDate as string;
+    plan.dates = [plan.fixedDate];
+  } else if (validDate(body.votingDeadline)) {
+    plan.votingDeadline = body.votingDeadline;
+  }
+  return { plan: publicPlan(plan, user.id, true) };
+});
+
+app.post("/plans/:planId/reopen", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{ userId?: unknown; votingDeadline?: unknown }>(request);
+  const user = database
+    ? isUuid(body.userId) ? await findUserInDatabase(body.userId) : undefined
+    : getUser(body.userId);
+  if (!user) return reply.code(401).send({ error: "Sign in to reopen this poll." });
+  if (body.votingDeadline !== undefined && body.votingDeadline !== "" &&
+      !validDate(body.votingDeadline))
+    return reply.code(400).send({ error: "Choose a valid voting deadline or leave it empty." });
+  if (validDate(body.votingDeadline) && body.votingDeadline < todayInAppTimeZone())
+    return reply.code(400).send({ error: "The voting deadline must be today or later." });
+
+  if (database) {
+    if (!isUuid(planId)) return reply.code(404).send({ error: "Plan not found." });
+    const result = await reopenPlanPollInDatabase({
+      planId, userId: user.id, today: todayInAppTimeZone(),
+      ...(validDate(body.votingDeadline) ? { votingDeadline: body.votingDeadline } : {}),
+    });
+    if ("status" in result) return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
+
+  const plan = plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (plan.ownerId !== user.id)
+    return reply.code(403).send({ error: "Only the organizer can reopen this poll." });
+  if (plan.finalizedAt)
+    return reply.code(409).send({ error: "A finalized plan cannot be reopened." });
+  if (plan.dateMode !== "poll")
+    return reply.code(409).send({ error: "This plan does not have a date poll." });
+  if (!plan.votingDeadline || plan.votingDeadline >= todayInAppTimeZone())
+    return reply.code(409).send({ error: "This poll is already open." });
+  delete plan.votingDeadline;
+  if (validDate(body.votingDeadline)) plan.votingDeadline = body.votingDeadline;
+  return { plan: publicPlan(plan, user.id, true) };
 });
 
 app.get("/plans", async (request, reply) => {
@@ -181,12 +288,40 @@ app.get("/invites/:token", async (request, reply) => {
       error:
         "This invite link is unavailable. Ask the organizer for a new link.",
     });
-  const {
-    inviteToken: _inviteToken,
-    myAvailability: _myAvailability,
-    ...preview
-  } = publicPlan(plan, viewer?.id);
-  return { plan: preview };
+  const fullPlan = publicPlan(plan, viewer?.id);
+  // Invite links preview the plan, but do not grant access to member-specific
+  // names, assignments, costs, or payment updates before the person joins.
+  const isMember = Boolean(viewer && plan.memberIds.includes(viewer.id));
+  const preview = isMember
+    ? fullPlan
+    : {
+        ...fullPlan,
+        ownerId: "",
+        members: [],
+        needs: [],
+        costs: [],
+        contributions: [],
+        timeSuggestions: [],
+        timeAvailabilityCounts: [],
+        myAvailability: undefined,
+        myTimeAvailability: undefined,
+        options: fullPlan.options.map((option) => ({
+          ...option,
+          createdById: "",
+          createdByName: "Plan member",
+          myVote: false,
+        })),
+        selectedOption: fullPlan.selectedOption
+          ? {
+              ...fullPlan.selectedOption,
+              createdById: "",
+              createdByName: "Plan member",
+              myVote: false,
+            }
+          : undefined,
+      };
+  const { inviteToken: _inviteToken, ...safePreview } = preview;
+  return { plan: safePreview };
 });
 
 app.post("/invites/:token/respond", async (request, reply) => {
@@ -201,6 +336,13 @@ app.post("/invites/:token/respond", async (request, reply) => {
     return reply
       .code(401)
       .send({ error: "Sign in before responding to this invitation." });
+  const responseLimit = consumeRateLimit(`invite-response:${user.id}`, 20, 15 * 60_000);
+  if (!responseLimit.allowed) {
+    reply.header("Retry-After", String(responseLimit.retryAfterSeconds));
+    return reply.code(429).send({
+      error: "Too many invitation responses. Please wait before trying again.",
+    });
+  }
   if (body.response !== "joined" && body.response !== "declined")
     return reply
       .code(400)
