@@ -37,12 +37,44 @@ time suggestions, plan options, and votes now read and write Postgres when
 deleting, and changing status. Shared costs also use Postgres. Finalization,
 contributions and proof photos now use Postgres too (proof photos are limited
 to 2 MB and stored in the database). Finalizing an event, editing its selected
-time/location, owner deletion, group creation/joining, expense records, and
-balances also use Postgres. Group expenses store centavo amounts, split shares,
-and reload member names from the database.
+time/location, organizer edits to an unfinalized plan, reopening a closed date
+poll, owner deletion, group creation/joining, expense records, and balances also
+use Postgres. Changing a plan between poll and fixed-date modes clears date and
+time replies; ordinary title, note, and deadline edits preserve them. Group
+expenses store centavo amounts, split shares, and reload member names from the
+database.
 
 Sign-in uses Supabase email links. The backend verifies each bearer token with
 Supabase Auth, maps that verified account to the TaraPlan profile, and replaces
 client-supplied user IDs before route handlers run. Demo sign-in is available
 only for local development. Production API requests fail closed if Supabase
 Auth is not configured.
+
+Plan creation and group-expense creation require an `Idempotency-Key` header.
+The frontend reuses that key when the same JSON submission is retried and the
+backend replays the original response for 24 hours. A key cannot be reused for
+a different request. In Postgres mode, retry records are stored in the database
+and coordinated across API instances; local demo mode keeps them in process
+memory.
+
+Payment proof photos are private to signed-in members of their plan; membership
+is checked every time a photo is viewed. A member can replace or remove their
+own proof. Proof photos are deleted from active database records when the proof
+is removed, the member/account is deleted, or the plan is deleted. The app does
+not currently apply an automatic expiry period.
+
+The API allows the production TaraPlan Vercel origin and local Vite origins by
+default. Add custom frontend domains or exact Vercel preview origins to
+`CORS_ORIGINS` in Render as a comma-separated list. Authenticated writes are
+limited to 120 per account per minute, group-code attempts to 10 per account
+per 15 minutes, and invitation responses to 20 per account per 15 minutes.
+These limits are stored in process memory and reset on restart; use shared
+storage before running multiple API instances.
+
+Date-only plan rules use `APP_TIME_ZONE` (default `Asia/Manila`) when checking
+whether a proposed event date or voting deadline is in the past. Set the same
+timezone in Render if the app's primary audience moves to another region. The
+`/health` reports that the process is running; `/ready` checks the database
+connection and production Supabase Auth and account-deletion configuration,
+returning `503` when required services are unavailable. Use `/ready` as the
+deployment readiness check.
