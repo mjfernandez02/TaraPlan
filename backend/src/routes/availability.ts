@@ -3,6 +3,7 @@ import { app } from "../app.js";
 import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { Plan } from "../domain.js";
 import { database } from "../database.js";
+import { todayInAppTimeZone } from "../datePolicy.js";
 import {
   addTimeSuggestionInDatabase,
   findPlanInDatabase,
@@ -47,7 +48,7 @@ app.post("/plans/:planId/availability", async (request, reply) => {
     return reply.code(400).send({ error: "This plan uses a fixed date." });
   if (
     plan.votingDeadline &&
-    plan.votingDeadline < new Date().toISOString().slice(0, 10)
+    plan.votingDeadline < todayInAppTimeZone()
   )
     return reply.code(409).send({
       error:
@@ -58,7 +59,7 @@ app.post("/plans/:planId/availability", async (request, reply) => {
     body.dates.length > 366 ||
     new Set(body.dates).size !== body.dates.length ||
     !body.dates.every(validDate) ||
-    body.dates.some((date) => date < new Date().toISOString().slice(0, 10))
+    body.dates.some((date) => date < todayInAppTimeZone())
   ) {
     return reply
       .code(400)
@@ -85,7 +86,7 @@ app.post("/plans/:planId/availability", async (request, reply) => {
       userId: user.id,
       dates,
       times: times as string[],
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -115,7 +116,7 @@ app.post("/plans/:planId/time-suggestions", async (request, reply) => {
     return reply.code(409).send({ error: "This plan is finalized." });
   if (
     plan.votingDeadline &&
-    plan.votingDeadline < new Date().toISOString().slice(0, 10)
+    plan.votingDeadline < todayInAppTimeZone()
   )
     return reply.code(409).send({ error: "Time voting has closed." });
   if (
@@ -132,7 +133,7 @@ app.post("/plans/:planId/time-suggestions", async (request, reply) => {
       planId,
       userId: user.id,
       time: body.time,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });

@@ -3,5 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Local credentials and machine-specific development settings stay untracked.
+.env.local
+.env.local.*
 .DS_Store
 *.log

@@ -4,6 +4,7 @@ import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
 import type { PlanOption, Plan } from "../domain.js";
 import { randomUUID } from "node:crypto";
 import { database } from "../database.js";
+import { todayInAppTimeZone } from "../datePolicy.js";
 import {
   addOptionInDatabase,
   deleteOptionInDatabase,
@@ -50,7 +51,7 @@ app.post("/plans/:planId/options", async (request, reply) => {
     });
   if (
     plan.votingDeadline &&
-    plan.votingDeadline < new Date().toISOString().slice(0, 10)
+    plan.votingDeadline < todayInAppTimeZone()
   )
     return reply.code(409).send({
       error: "Option voting has closed. Ask the organizer to reopen the poll.",
@@ -93,7 +94,7 @@ app.post("/plans/:planId/options", async (request, reply) => {
       planId,
       userId: user.id,
       option,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -125,7 +126,7 @@ app.post("/plans/:planId/options/:optionId/vote", async (request, reply) => {
       .send({ error: "That option is no longer available." });
   if (
     plan.votingDeadline &&
-    plan.votingDeadline < new Date().toISOString().slice(0, 10)
+    plan.votingDeadline < todayInAppTimeZone()
   )
     return reply.code(409).send({
       error:
@@ -139,7 +140,7 @@ app.post("/plans/:planId/options/:optionId/vote", async (request, reply) => {
       optionId,
       userId: user.id,
       remove: body.remove === true,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -220,7 +221,7 @@ app.post("/plans/:planId/options/:optionId/edit", async (request, reply) => {
         location,
         ...(typeof cost === "number" ? { estimatedCostPerPerson: cost } : {}),
       },
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -267,7 +268,7 @@ app.post("/plans/:planId/options/:optionId/delete", async (request, reply) => {
       planId,
       optionId,
       userId: user.id,
-      today: new Date().toISOString().slice(0, 10),
+      today: todayInAppTimeZone(),
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });

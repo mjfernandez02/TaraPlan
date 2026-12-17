@@ -13,6 +13,7 @@ import {
 import type { Group, Expense } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { database } from "../database.js";
+import { consumeRateLimit } from "../rateLimit.js";
 import {
   createGroupExpenseInDatabase,
   createGroupInDatabase,
@@ -109,6 +110,13 @@ app.post("/groups/join", async (request, reply) => {
   if (!user)
     return reply.code(401).send({ error: "Sign in before joining a group." });
   if (!code) return reply.code(400).send({ error: "Enter the invite code." });
+  const joinLimit = consumeRateLimit(`group-join:${user.id}`, 10, 15 * 60_000);
+  if (!joinLimit.allowed) {
+    reply.header("Retry-After", String(joinLimit.retryAfterSeconds));
+    return reply.code(429).send({
+      error: "Too many group-code attempts. Please wait before trying again.",
+    });
+  }
   if (database) {
     const result = await joinGroupInDatabase({ inviteCode: code, userId: user.id });
     if ("status" in result)

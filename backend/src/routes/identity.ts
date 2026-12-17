@@ -22,6 +22,37 @@ import { deleteSupabaseAuthUser, supabaseAuthConfigured } from "../auth.js";
 
 app.get("/health", async () => ({ status: "ok", service: "taraplano-api" }));
 
+app.get("/ready", async (request, reply) => {
+  let databaseStatus: "ready" | "not_configured" | "unavailable" = database
+    ? "ready"
+    : "not_configured";
+  if (database) {
+    try {
+      await database.query("SELECT 1");
+    } catch (error) {
+      request.log.error({ err: error }, "Readiness database check failed");
+      databaseStatus = "unavailable";
+    }
+  }
+
+  const authStatus = supabaseAuthConfigured ? "configured" : "not_configured";
+  const accountDeletionConfigured = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  const isProduction = process.env.NODE_ENV === "production";
+  const ready = isProduction
+    ? databaseStatus === "ready" && supabaseAuthConfigured && accountDeletionConfigured
+    : databaseStatus !== "unavailable";
+
+  return reply.code(ready ? 200 : 503).send({
+    status: ready ? "ready" : "not_ready",
+    service: "taraplano-api",
+    checks: {
+      database: databaseStatus,
+      supabaseAuth: authStatus,
+      accountDeletion: accountDeletionConfigured ? "configured" : "not_configured",
+    },
+  });
+});
+
 app.get("/auth/me", async (request, reply) => {
   const userId = (request.query as { userId?: unknown }).userId;
   const user = database && isUuid(userId)
