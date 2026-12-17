@@ -91,8 +91,8 @@ export default function EventDetails({
     (sum, item) => sum + (item.status === "marked_paid" ? item.amount : 0),
     0,
   );
-  const progress = totalContributions
-    ? Math.min(100, Math.round((paidAmount / totalContributions) * 100))
+  const progress = totalCost
+    ? Math.min(100, Math.round((paidAmount / totalCost) * 100))
     : 0;
   const selectedOption = plan.options.find(
     (item) => item.id === plan.finalOptionId,

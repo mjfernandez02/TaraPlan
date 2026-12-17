@@ -186,7 +186,7 @@ export default function EventSections({
               </button>
             )}
             <strong>{progress}%</strong>
-            <span>of assigned contributions marked paid</span>
+            <span>of total planned costs covered by marked-paid contributions</span>
           </div>
         </div>
         <div className="budget-track">
