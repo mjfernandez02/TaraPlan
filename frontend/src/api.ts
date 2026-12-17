@@ -25,10 +25,41 @@ export async function request<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
+  const method = (options.method ?? "GET").toUpperCase();
+  const needsIdempotencyKey = method === "POST" &&
+    (path === "/plans" || /^\/groups\/[^/]+\/expenses(?:\?|$)/.test(path));
+  let idempotencyStorageKey: string | undefined;
+  let idempotencyKey: string | undefined;
+  if (needsIdempotencyKey && typeof window !== "undefined" && typeof options.body === "string") {
+    const fingerprintBytes = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`${path}:${options.body}`),
+    );
+    const fingerprint = [...new Uint8Array(fingerprintBytes)]
+      .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    idempotencyStorageKey = `taraplano:idempotency:${fingerprint}`;
+    try {
+      idempotencyKey = sessionStorage.getItem(idempotencyStorageKey) ?? undefined;
+      if (!idempotencyKey) {
+        idempotencyKey = crypto.randomUUID();
+        sessionStorage.setItem(idempotencyStorageKey, idempotencyKey);
+      }
+    } catch {
+      idempotencyKey = crypto.randomUUID();
+    }
+  }
   const response = await authFetch(`${API_URL}${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
   });
+  if (response.ok && idempotencyStorageKey) {
+    try { sessionStorage.removeItem(idempotencyStorageKey); }
+    catch { /* The successful request is still complete without browser storage. */ }
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.error ?? "Something went wrong. Please try again.");
