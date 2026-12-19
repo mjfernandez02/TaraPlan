@@ -292,16 +292,20 @@ export default function EventSections({
               <span>
                 {item.proofImageName ? <button className="proof-link" disabled={busy} onClick={() => void viewProof(item)}>View proof</button> : <small>No proof</small>}
               </span>
-              <label className="payment-verify-control">
-                <input
-                  type="checkbox"
-                  checked={Boolean(item.verifiedAt)}
-                  disabled={busy || userId !== plan.ownerId || item.status !== "marked_paid" || !item.proofImageName}
-                  onChange={(event) => onVerifyPayment(item, event.target.checked)}
-                  aria-label={`Planner verification for payment from ${item.payerName} to ${item.recipientName}`}
-                />
-                <span>{item.verifiedAt ? "Verified" : item.proofImageName ? "Check proof" : "Proof needed"}</span>
-              </label>
+              {userId === plan.ownerId ? (
+                <label className="payment-verify-control">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(item.verifiedAt)}
+                    disabled={busy || item.status !== "marked_paid" || !item.proofImageName}
+                    onChange={(event) => onVerifyPayment(item, event.target.checked)}
+                    aria-label={`Planner verification for payment from ${item.payerName} to ${item.recipientName}`}
+                  />
+                  <span>{item.verifiedAt ? "Verified" : item.proofImageName ? "Check proof" : "Proof needed"}</span>
+                </label>
+              ) : (
+                <small>{item.verifiedAt ? "Verified by planner" : "Awaiting planner check"}</small>
+              )}
               <span>
                 {(item.payerId === userId || userId === plan.ownerId) && (
                   <button className="row-edit" onClick={() => openPayment(item)}>Edit</button>
