@@ -45,6 +45,7 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     title?: unknown;
     amount?: unknown;
     responsibleId?: unknown;
+    paidById?: unknown;
     status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
@@ -63,11 +64,16 @@ app.post("/plans/:planId/costs", async (request, reply) => {
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const amount = body.amount;
   const responsible = assignedMember(body.responsibleId, plan);
+  const paidBy = assignedMember(body.paidById, plan);
   const status = body.status === undefined ? "planned" : body.status;
   if (!responsible.valid)
     return reply
       .code(400)
       .send({ error: "Choose a current plan member for this cost." });
+  if (!paidBy.valid || (status === "paid" && !paidBy.id))
+    return reply.code(400).send({
+      error: status === "paid" ? "Choose who paid this cost." : "Choose a current member as payer.",
+    });
   if (!isCostStatus(status))
     return reply
       .code(400)
@@ -88,6 +94,7 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     title,
     amount,
     ...(responsible.id ? { responsibleId: responsible.id } : {}),
+    ...(paidBy.id ? { paidById: paidBy.id } : {}),
     status,
     createdById: user.id,
     createdAt: new Date().toISOString(),
@@ -112,6 +119,7 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     title?: unknown;
     amount?: unknown;
     responsibleId?: unknown;
+    paidById?: unknown;
     status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
@@ -135,11 +143,18 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
   const responsible = body.responsibleId === undefined
     ? { valid: true as const, id: item.responsibleId }
     : assignedMember(body.responsibleId, plan);
+  const paidBy = body.paidById === undefined
+    ? { valid: true as const, id: item.paidById }
+    : assignedMember(body.paidById, plan);
   const status = body.status === undefined ? item.status : body.status;
   if (!responsible.valid)
     return reply
       .code(400)
       .send({ error: "Choose a current plan member for this cost." });
+  if (!paidBy.valid || (status === "paid" && !paidBy.id))
+    return reply.code(400).send({
+      error: status === "paid" ? "Choose who paid this cost." : "Choose a current member as payer.",
+    });
   if (!isCostStatus(status))
     return reply
       .code(400)
@@ -165,6 +180,7 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
       title,
       amount,
       responsibleId: responsible.id ?? null,
+      paidById: status === "paid" ? paidBy.id ?? null : null,
       status,
     });
     if ("status" in result)
@@ -175,6 +191,8 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
   item.amount = amount;
   if (responsible.id) item.responsibleId = responsible.id;
   else delete item.responsibleId;
+  if (status === "paid" && paidBy.id) item.paidById = paidBy.id;
+  else delete item.paidById;
   item.status = status;
   return { plan: publicPlan(plan, user.id, true) };
 });

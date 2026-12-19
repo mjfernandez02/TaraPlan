@@ -26,6 +26,9 @@ export type CostItem = {
   title: string;
   amount: number;
   responsibleId?: string;
+  paidById?: string;
+  responsibleName?: string;
+  paidByName?: string;
   status: "planned" | "paid";
   createdById: string;
   createdAt: string;
@@ -33,6 +36,20 @@ export type CostItem = {
 export type Contribution = {
   amount: number;
   status: "unmarked" | "marked_paid";
+  proofImageName?: string;
+  proofDataUrl?: string;
+  updatedAt: string;
+};
+export type SettlementPayment = {
+  id: string;
+  payerId: string;
+  recipientId: string;
+  payerName?: string;
+  recipientName?: string;
+  amount: number;
+  status: "unmarked" | "marked_paid";
+  verifiedAt?: string;
+  verifiedById?: string;
   proofImageName?: string;
   proofDataUrl?: string;
   updatedAt: string;
@@ -63,6 +80,7 @@ export type Plan = {
   needs: NeedItem[];
   costs: CostItem[];
   contributions: Map<string, Contribution>;
+  payments: Map<string, SettlementPayment>;
 };
 
 export const users = new Map<string, User>();
@@ -144,9 +162,12 @@ export function publicPlan(
     costs: plan.costs.map((item) => ({
       ...item,
       createdByName: users.get(item.createdById)?.displayName ?? "Group member",
-      responsibleName: item.responsibleId
+      responsibleName: item.responsibleName ?? (item.responsibleId
         ? users.get(item.responsibleId)?.displayName
-        : undefined,
+        : undefined),
+      paidByName: item.paidByName ?? (item.paidById
+        ? users.get(item.paidById)?.displayName
+        : undefined),
     })),
     contributions: [...plan.contributions.entries()]
       .filter(([userId]) => plan.memberIds.includes(userId))
@@ -158,6 +179,20 @@ export function publicPlan(
         proofImageName: contribution.proofImageName,
         updatedAt: contribution.updatedAt,
       })),
+    payments: [...plan.payments.values()].map((payment) => ({
+      id: payment.id,
+      payerId: payment.payerId,
+      payerName: payment.payerName ?? users.get(payment.payerId)?.displayName ?? "Group member",
+      recipientId: payment.recipientId,
+      recipientName: payment.recipientName ?? users.get(payment.recipientId)?.displayName ?? "Group member",
+      amount: payment.amount,
+      status: payment.status,
+      ...(payment.verifiedAt ? { verifiedAt: payment.verifiedAt } : {}),
+      ...(payment.verifiedById ? { verifiedById: payment.verifiedById } : {}),
+      ...(payment.proofImageName ? { proofImageName: payment.proofImageName } : {}),
+      updatedAt: payment.updatedAt,
+    })),
+    settlement: calculateSettlement(plan),
     inviteToken: includeInviteToken ? plan.inviteToken : undefined,
     viewerResponse: viewerId
       ? (plan.responses.get(viewerId) ??
@@ -184,6 +219,54 @@ export function publicPlan(
   };
 }
 
+/** Splits paid costs evenly and subtracts only planner-verified reimbursements. */
+export function calculateSettlement(plan: Plan) {
+  const memberIds = plan.memberIds;
+  const paidCostCents = plan.costs
+    .filter((item) => item.status === "paid" && item.paidById && memberIds.includes(item.paidById))
+    .reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
+  const shares = new Map(memberIds.map((id) => [id, 0]));
+  if (memberIds.length) {
+    const baseShare = Math.floor(paidCostCents / memberIds.length);
+    let remainder = paidCostCents - baseShare * memberIds.length;
+    for (const id of memberIds) {
+      shares.set(id, baseShare + (remainder-- > 0 ? 1 : 0));
+    }
+  }
+  const balances = new Map(memberIds.map((id) => [id, -(shares.get(id) ?? 0)]));
+  for (const cost of plan.costs) {
+    if (cost.status !== "paid" || !cost.paidById || !balances.has(cost.paidById)) continue;
+    balances.set(cost.paidById, (balances.get(cost.paidById) ?? 0) + Math.round(cost.amount * 100));
+  }
+  for (const payment of plan.payments.values()) {
+    if (payment.status !== "marked_paid" || !payment.verifiedAt) continue;
+    const cents = Math.round(payment.amount * 100);
+    if (balances.has(payment.payerId)) balances.set(payment.payerId, (balances.get(payment.payerId) ?? 0) + cents);
+    if (balances.has(payment.recipientId)) balances.set(payment.recipientId, (balances.get(payment.recipientId) ?? 0) - cents);
+  }
+  const debtors = [...balances.entries()].filter(([, value]) => value < 0).map(([id, value]) => ({ id, cents: -value }));
+  const creditors = [...balances.entries()].filter(([, value]) => value > 0).map(([id, value]) => ({ id, cents: value }));
+  const transfers: { payerId: string; recipientId: string; amount: number }[] = [];
+  let debtorIndex = 0;
+  let creditorIndex = 0;
+  while (debtorIndex < debtors.length && creditorIndex < creditors.length) {
+    const debtor = debtors[debtorIndex]!;
+    const creditor = creditors[creditorIndex]!;
+    const amount = Math.min(debtor.cents, creditor.cents);
+    if (amount > 0) transfers.push({ payerId: debtor.id, recipientId: creditor.id, amount: amount / 100 });
+    debtor.cents -= amount;
+    creditor.cents -= amount;
+    if (debtor.cents === 0) debtorIndex++;
+    if (creditor.cents === 0) creditorIndex++;
+  }
+  return {
+    paidCostTotal: paidCostCents / 100,
+    memberShares: [...shares.entries()].map(([userId, cents]) => ({ userId, amount: cents / 100 })),
+    balances: [...balances.entries()].map(([userId, cents]) => ({ userId, amount: cents / 100 })),
+    suggestedTransfers: transfers,
+  };
+}
+
 export function bodyOf<T>(request: FastifyRequest): T {
   return request.body as T;
 }
@@ -200,6 +283,9 @@ export function removePlanMemberFromMemory(plan: Plan, memberId: string) {
   plan.timeAvailability.delete(memberId);
   plan.optionVotes.delete(memberId);
   plan.contributions.delete(memberId);
+  for (const [paymentId, payment] of plan.payments)
+    if (payment.payerId === memberId || payment.recipientId === memberId)
+      plan.payments.delete(paymentId);
   for (const option of plan.options)
     if (option.createdById === memberId) option.createdById = plan.ownerId;
   for (const item of plan.needs) {
@@ -209,6 +295,7 @@ export function removePlanMemberFromMemory(plan: Plan, memberId: string) {
   for (const item of plan.costs) {
     if (item.createdById === memberId) item.createdById = plan.ownerId;
     if (item.responsibleId === memberId) delete item.responsibleId;
+    if (item.paidById === memberId) delete item.paidById;
   }
   return true;
 }

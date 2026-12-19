@@ -3,6 +3,7 @@ import { database } from "../database.js";
 import type {
   Contribution,
   CostItem,
+  SettlementPayment,
   NeedItem,
   Plan,
   PlanOption,
@@ -77,7 +78,7 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
 
   const [membersResult, datesResult, dateRepliesResult, responsesResult,
     timeSuggestionsResult, timeRepliesResult, optionsResult, votesResult,
-    needsResult, costsResult, contributionsResult] = await Promise.all([
+    needsResult, costsResult, contributionsResult, paymentsResult] = await Promise.all([
     database.query<{ id: string; display_name: string; email: string }>(
       `SELECT u.id, u.display_name, u.email
          FROM plan_members pm JOIN app_users u ON u.id = pm.user_id
@@ -114,11 +115,17 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
         WHERE n.plan_id = $1 ORDER BY n.created_at`, [planId]),
     database.query<{
       id: string; title: string; amount: string; responsible_id: string | null;
+      responsible_name: string | null; paid_by_id: string | null; paid_by_name: string | null;
       status: "planned" | "paid"; created_by: string; created_by_name: string;
       created_at: Date | string;
     }>(
-      `SELECT c.*, u.display_name AS created_by_name FROM plan_costs c
-         JOIN app_users u ON u.id = c.created_by WHERE c.plan_id = $1
+      `SELECT c.*, u.display_name AS created_by_name,
+              responsible.display_name AS responsible_name,
+              payer.display_name AS paid_by_name FROM plan_costs c
+         JOIN app_users u ON u.id = c.created_by
+         LEFT JOIN app_users responsible ON responsible.id = c.responsible_id
+         LEFT JOIN app_users payer ON payer.id = c.paid_by_id
+        WHERE c.plan_id = $1
         ORDER BY c.created_at`, [planId]),
     database.query<{
       user_id: string; display_name: string; amount: string;
@@ -130,6 +137,20 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
          FROM member_contributions c JOIN app_users u ON u.id = c.user_id
          LEFT JOIN proof_assets proof ON proof.plan_id = c.plan_id AND proof.user_id = c.user_id
         WHERE c.plan_id = $1`, [planId]),
+    database.query<{
+      id: string; payer_id: string; payer_name: string; recipient_id: string;
+      recipient_name: string; amount: string; status: SettlementPayment["status"];
+      verified_at: Date | string | null; verified_by: string | null;
+      proof_image_name: string | null; updated_at: Date | string;
+    }>(
+      `SELECT payment.*, payer.display_name AS payer_name,
+              recipient.display_name AS recipient_name,
+              proof.original_name AS proof_image_name
+         FROM plan_payments payment
+         JOIN app_users payer ON payer.id = payment.payer_id
+         JOIN app_users recipient ON recipient.id = payment.recipient_id
+         LEFT JOIN plan_payment_proofs proof ON proof.payment_id = payment.id
+        WHERE payment.plan_id = $1 ORDER BY payment.updated_at`, [planId]),
   ]);
 
   const owner: User = {
@@ -204,6 +225,9 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
       title: item.title,
       amount: Number(item.amount),
       ...(item.responsible_id ? { responsibleId: item.responsible_id } : {}),
+      ...(item.responsible_name ? { responsibleName: item.responsible_name } : {}),
+      ...(item.paid_by_id ? { paidById: item.paid_by_id } : {}),
+      ...(item.paid_by_name ? { paidByName: item.paid_by_name } : {}),
       status: item.status,
       createdById: item.created_by,
       createdAt: timestamp(item.created_at),
@@ -211,6 +235,19 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
     contributions: new Map(contributionsResult.rows.map((item) => [item.user_id, {
       amount: Number(item.amount),
       status: item.status,
+      ...(item.proof_image_name ? { proofImageName: item.proof_image_name } : {}),
+      updatedAt: timestamp(item.updated_at),
+    }])),
+    payments: new Map(paymentsResult.rows.map((item) => [item.id, {
+      id: item.id,
+      payerId: item.payer_id,
+      payerName: item.payer_name,
+      recipientId: item.recipient_id,
+      recipientName: item.recipient_name,
+      amount: Number(item.amount),
+      status: item.status,
+      ...(item.verified_at ? { verifiedAt: timestamp(item.verified_at) } : {}),
+      ...(item.verified_by ? { verifiedById: item.verified_by } : {}),
       ...(item.proof_image_name ? { proofImageName: item.proof_image_name } : {}),
       updatedAt: timestamp(item.updated_at),
     }])),
@@ -1228,10 +1265,11 @@ export async function addCostInDatabase(input: {
       return { status: 409, error: "Finalize the plan before adding shared costs." };
     }
     await client.query(
-      `INSERT INTO plan_costs (id, plan_id, title, amount, responsible_id, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      `INSERT INTO plan_costs (id, plan_id, title, amount, responsible_id, status, created_by, paid_by_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [input.cost.id, input.planId, input.cost.title, input.cost.amount,
-        input.cost.responsibleId ?? null, input.cost.status ?? "planned", input.userId],
+        input.cost.responsibleId ?? null, input.cost.status ?? "planned", input.userId,
+        input.cost.paidById ?? null],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -1247,6 +1285,7 @@ export async function editCostInDatabase(input: CostMutationInput & {
   title: string;
   amount: number;
   responsibleId: string | null;
+  paidById: string | null;
   status: "planned" | "paid";
 }): Promise<WorkflowResult> {
   if (!database) throw new Error("Postgres is not configured.");
@@ -1265,9 +1304,11 @@ export async function editCostInDatabase(input: CostMutationInput & {
     }
     await client.query(
       `UPDATE plan_costs
-          SET title = $3, amount = $4, responsible_id = $5, status = $6, updated_at = now()
+          SET title = $3, amount = $4, responsible_id = $5, status = $6,
+              paid_by_id = $7, updated_at = now()
         WHERE plan_id = $1 AND id = $2`,
-      [input.planId, input.costId, input.title, input.amount, input.responsibleId, input.status],
+      [input.planId, input.costId, input.title, input.amount, input.responsibleId,
+        input.status, input.paidById],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -1377,6 +1418,158 @@ export async function saveContributionInDatabase(input: {
     client.release();
   }
   return finishPlanMutation(input.planId);
+}
+
+export async function savePlanPaymentInDatabase(input: {
+  planId: string;
+  actorId: string;
+  paymentId?: string;
+  payerId: string;
+  recipientId: string;
+  amount: number;
+  status: SettlementPayment["status"];
+  proof?: { name: string; contentType: string; bytes: Buffer };
+  removeProof: boolean;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const access = await checkNeedAccess(client, input.planId, input.actorId);
+    if (!access.ok) {
+      await client.query("ROLLBACK");
+      return { status: access.status, error: access.error };
+    }
+    if (!access.finalized) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Finalize the plan before recording reimbursements." };
+    }
+    if (input.actorId !== input.payerId && input.actorId !== access.ownerId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the payer or organizer can update this payment." };
+    }
+    const members = await client.query(
+      "SELECT user_id FROM plan_members WHERE plan_id = $1 AND user_id = ANY($2::uuid[])",
+      [input.planId, [input.payerId, input.recipientId]],
+    );
+    if (members.rowCount !== 2 || input.payerId === input.recipientId) {
+      await client.query("ROLLBACK");
+      return { status: 400, error: "Choose two different current plan members." };
+    }
+    const paymentId = input.paymentId ?? randomUUID();
+    const saved = await client.query<{ id: string }>(
+      `INSERT INTO plan_payments (id, plan_id, payer_id, recipient_id, amount, status)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE
+         SET payer_id = EXCLUDED.payer_id, recipient_id = EXCLUDED.recipient_id,
+             amount = EXCLUDED.amount, status = EXCLUDED.status,
+             verified_at = NULL, verified_by = NULL, updated_at = now()
+       WHERE plan_payments.plan_id = EXCLUDED.plan_id
+       RETURNING id`,
+      [paymentId, input.planId, input.payerId, input.recipientId, input.amount, input.status],
+    );
+    if (!saved.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Payment record not found." };
+    }
+    const savedPaymentId = saved.rows[0]!.id;
+    if (input.removeProof) {
+      await client.query("DELETE FROM plan_payment_proofs WHERE payment_id = $1", [savedPaymentId]);
+    } else if (input.proof) {
+      await client.query(
+        `INSERT INTO plan_payment_proofs (payment_id, original_name, content_type, byte_size, image_data)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (payment_id) DO UPDATE SET
+           original_name = EXCLUDED.original_name,
+           content_type = EXCLUDED.content_type,
+           byte_size = EXCLUDED.byte_size,
+           image_data = EXCLUDED.image_data,
+           created_at = now()`,
+        [savedPaymentId, input.proof.name, input.proof.contentType,
+          input.proof.bytes.byteLength, input.proof.bytes],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  return finishPlanMutation(input.planId);
+}
+
+export async function verifyPlanPaymentInDatabase(input: {
+  planId: string;
+  paymentId: string;
+  actorId: string;
+  verified: boolean;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{
+      owner_id: string;
+      status: SettlementPayment["status"];
+      has_proof: boolean;
+    }>(
+      `SELECT plan.owner_id, payment.status,
+              EXISTS (SELECT 1 FROM plan_payment_proofs proof WHERE proof.payment_id = payment.id) AS has_proof
+         FROM plans plan
+         JOIN plan_payments payment ON payment.plan_id = plan.id
+        WHERE plan.id = $1 AND payment.id = $2 FOR UPDATE OF payment`,
+      [input.planId, input.paymentId],
+    );
+    const payment = result.rows[0];
+    if (!payment) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Payment record not found." };
+    }
+    if (payment.owner_id !== input.actorId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the planner can verify a payment." };
+    }
+    if (input.verified && payment.status !== "marked_paid") {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "The payer must mark this payment paid first." };
+    }
+    if (input.verified && !payment.has_proof) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Add a proof photo before verifying this payment." };
+    }
+    await client.query(
+      `UPDATE plan_payments SET verified_at = $3, verified_by = $4, updated_at = now()
+        WHERE plan_id = $1 AND id = $2`,
+      [input.planId, input.paymentId, input.verified ? new Date() : null,
+        input.verified ? input.actorId : null],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  return finishPlanMutation(input.planId);
+}
+
+export async function findPlanPaymentProofInDatabase(paymentId: string) {
+  if (!database) return undefined;
+  const result = await database.query<{
+    original_name: string;
+    content_type: string;
+    image_data: Buffer;
+  }>(
+    "SELECT original_name, content_type, image_data FROM plan_payment_proofs WHERE payment_id = $1",
+    [paymentId],
+  );
+  const proof = result.rows[0];
+  if (!proof) return undefined;
+  return {
+    name: proof.original_name,
+    dataUrl: `data:${proof.content_type};base64,${proof.image_data.toString("base64")}`,
+  };
 }
 
 export async function findProofInDatabase(planId: string, userId: string) {

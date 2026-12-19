@@ -157,6 +157,9 @@ app.post("/account/delete", async (request, reply) => {
     plan.timeAvailability.delete(user.id);
     plan.optionVotes.delete(user.id);
     plan.contributions.delete(user.id);
+    for (const [paymentId, payment] of plan.payments)
+      if (payment.payerId === user.id || payment.recipientId === user.id)
+        plan.payments.delete(paymentId);
     if (plan.ownerId === user.id) {
       const replacementOwnerId = plan.memberIds[0];
       if (!replacementOwnerId) {
@@ -173,6 +176,9 @@ app.post("/account/delete", async (request, reply) => {
     for (const cost of plan.costs) {
       if (cost.responsibleId === user.id) {
         delete cost.responsibleId;
+      }
+      if (cost.paidById === user.id) {
+        delete cost.paidById;
       }
     }
   }

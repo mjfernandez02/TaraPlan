@@ -15,7 +15,7 @@ const port = Number(process.env.PORT ?? 3001);
 if (database) {
   await migrateDatabase();
   app.log.warn(
-    "Postgres is connected for identity, plans/invites, polls, checklist, shared costs, contributions/proof photos, and event finalization.",
+    "Postgres is connected for identity, plans, polls, costs, reimbursements/proof review, and event finalization.",
   );
 } else {
   app.log.warn(

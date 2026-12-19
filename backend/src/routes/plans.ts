@@ -129,6 +129,7 @@ app.post("/plans", async (request, reply) => {
     needs: [],
     costs: [],
     contributions: new Map(),
+    payments: new Map(),
   };
   plans.set(plan.id, plan);
   return reply.code(201).send({ plan: publicPlan(plan, user.id, true) });
