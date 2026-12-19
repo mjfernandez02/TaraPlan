@@ -35,9 +35,13 @@ Identity/profile, plan creation/list/detail/invitation responses, date replies,
 time suggestions, plan options, and votes now read and write Postgres when
 `DATABASE_URL` is set. Checklist items also use Postgres for adding, editing,
 deleting, and changing status. Shared costs support optional member assignment
-and planned/paid status, persisted alongside each title and amount. Finalization,
-contributions and proof photos now use Postgres too (proof photos are limited
-to 2 MB and stored in the database). Finalizing an event, editing its selected
+and planned/paid status, persisted alongside each title and amount. Costs marked
+paid also record the member who paid them. Reimbursements record a payer,
+recipient, amount, reported status, optional proof photo, and planner verification.
+Paid costs are split evenly across current members; only planner-verified payments
+change suggested balances. Proof photos are limited to 2 MB and stored in the
+database. Finalization and legacy contribution records also use Postgres.
+Finalizing an event, editing its selected
 time/location, organizer edits to an unfinalized plan, reopening a closed date
 poll, and owner deletion also use Postgres. Changing a plan between poll and
 fixed-date modes clears date and time replies; ordinary title, note, and deadline
@@ -59,10 +63,12 @@ and coordinated across API instances; local demo mode keeps them in process
 memory.
 
 Payment proof photos are private to signed-in members of their plan; membership
-is checked every time a photo is viewed. A member can replace or remove their
-own proof. Proof photos are deleted from active database records when the proof
-is removed, the member/account is deleted, or the plan is deleted. The app does
-not currently apply an automatic expiry period.
+is checked every time a photo is viewed. Payers can replace or remove their own
+proof; the planner alone can mark it reviewed. Proof photos are deleted from
+active database records when the payment, member/account, or plan is deleted.
+The app does not currently apply an automatic expiry period. See
+[`docs/settlement-model.md`](../docs/settlement-model.md) for balance rules and
+how earlier contribution records are treated.
 
 The API allows the production TaraPlan Vercel origin and local Vite origins by
 default. Add custom frontend domains or exact Vercel preview origins to
