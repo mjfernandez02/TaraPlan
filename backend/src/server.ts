@@ -7,7 +7,6 @@ import "./routes/costs.js";
 import "./routes/contributions.js";
 import "./routes/options.js";
 import "./routes/availability.js";
-import "./routes/groups.js";
 import { closeDatabase, database, migrateDatabase } from "./database.js";
 import { supabaseAuthConfigured } from "./auth.js";
 
@@ -16,7 +15,7 @@ const port = Number(process.env.PORT ?? 3001);
 if (database) {
   await migrateDatabase();
   app.log.warn(
-    "Postgres is connected for identity, plans/invites, polls, checklist, shared costs, contributions/proof photos, event finalization, groups, and group expenses.",
+    "Postgres is connected for identity, plans/invites, polls, checklist, shared costs, contributions/proof photos, and event finalization.",
   );
 } else {
   app.log.warn(

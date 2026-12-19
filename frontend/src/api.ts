@@ -26,8 +26,7 @@ export async function request<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
-  const needsIdempotencyKey = method === "POST" &&
-    (path === "/plans" || /^\/groups\/[^/]+\/expenses(?:\?|$)/.test(path));
+  const needsIdempotencyKey = method === "POST" && path === "/plans";
   let idempotencyStorageKey: string | undefined;
   let idempotencyKey: string | undefined;
   if (needsIdempotencyKey && typeof window !== "undefined" && typeof options.body === "string") {

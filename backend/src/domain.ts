@@ -1,24 +1,6 @@
 import type { FastifyRequest } from "fastify";
 
 export type User = { id: string; displayName: string; email: string };
-export type Group = {
-  id: string;
-  name: string;
-  currency: string;
-  inviteCode: string;
-  ownerId: string;
-  memberIds: string[];
-  createdAt: string;
-};
-export type Expense = {
-  id: string;
-  groupId: string;
-  note: string;
-  amountCentavos: number;
-  paidBy: string;
-  createdAt: string;
-  shares: { userId: string; amountCentavos: number }[];
-};
 export type PlanResponse = "joined" | "declined";
 export type PlanOption = {
   id: string;
@@ -85,8 +67,6 @@ export type Plan = {
 
 export const users = new Map<string, User>();
 export const emailIndex = new Map<string, string>();
-export const groups = new Map<string, Group>();
-export const expenses: Expense[] = [];
 export const plans = new Map<string, Plan>();
 
 export function validDate(value: unknown): value is string {
@@ -209,33 +189,4 @@ export function bodyOf<T>(request: FastifyRequest): T {
 }
 export function getUser(userId: unknown): User | undefined {
   return typeof userId === "string" ? users.get(userId) : undefined;
-}
-export function groupMembers(group: Group) {
-  return group.memberIds
-    .map((id) => users.get(id))
-    .filter((user): user is User => Boolean(user));
-}
-export function publicGroup(group: Group) {
-  return {
-    id: group.id,
-    name: group.name,
-    currency: group.currency,
-    inviteCode: group.inviteCode,
-    members: groupMembers(group),
-    expenseCount: expenses.filter((expense) => expense.groupId === group.id)
-      .length,
-  };
-}
-export function hasMember(group: Group, userId: string) {
-  return group.memberIds.includes(userId);
-}
-export function groupForUser(groupId: string, userId: string) {
-  const group = groups.get(groupId);
-  if (!group) return { error: "Group not found.", status: 404 as const };
-  if (!hasMember(group, userId))
-    return {
-      error: "You are not a member of this group.",
-      status: 403 as const,
-    };
-  return { group };
 }

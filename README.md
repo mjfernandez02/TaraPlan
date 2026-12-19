@@ -1,23 +1,23 @@
-# Ambagan
+# TaraPlan
 
-Ambagan is a shared-expense app for groups. This repository currently contains a Vite + React frontend and a Fastify API prototype.
+TaraPlan helps a group plan an outing from the first idea through the confirmed event. The frontend is a Vite + React app; the backend is a Fastify API backed by Supabase Auth and Postgres in deployed environments.
 
 ## Run locally
 
-Open two terminals:
+Open two terminals from the repository root:
 
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-```powershell
+```sh
 cd backend
 npm install
 npm run dev
 ```
 
-Vite serves the frontend at `http://localhost:5173`; the API serves at `http://localhost:3001` and exposes `GET /health`.
+```sh
+cd frontend
+npm install
+npm run dev
+```
 
-The first implementation supports a local demo identity, creating groups, joining with a share code, recording an equal-split expense, and viewing net balances and suggested paybacks. API data is held in memory and resets whenever the backend restarts. Authentication and PostgreSQL persistence are not configured yet, so this prototype is for local development only.
+The frontend runs at `http://localhost:5173`; the API runs at `http://localhost:3001`. For email-link sign-in, configure the local Supabase values from the relevant `.env.example` files and allow `http://localhost:5173/auth/callback` in Supabase Auth. Local-only demo sign-in is available when Supabase Auth is not configured; without `DATABASE_URL`, API data is temporary and resets when the backend restarts.
+
+See [backend/README.md](backend/README.md) for database setup, deployment configuration, and API behavior. The unused legacy `/groups` expense API has been retired; its existing database tables are retained for now, and no stored records are removed.

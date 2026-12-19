@@ -2,7 +2,7 @@
 
 The API runs on Fastify. Postgres migrations define durable tables for plans,
 members, polls, options, checklist items, shared costs, contribution updates,
-private proof metadata, and the legacy group expense flow.
+and private proof metadata. The retired group-expense endpoints are not mounted; existing legacy group tables are retained and no data is dropped.
 
 ## Local database setup
 
@@ -38,11 +38,11 @@ deleting, and changing status. Shared costs also use Postgres. Finalization,
 contributions and proof photos now use Postgres too (proof photos are limited
 to 2 MB and stored in the database). Finalizing an event, editing its selected
 time/location, organizer edits to an unfinalized plan, reopening a closed date
-poll, owner deletion, group creation/joining, expense records, and balances also
-use Postgres. Changing a plan between poll and fixed-date modes clears date and
-time replies; ordinary title, note, and deadline edits preserve them. Group
-expenses store centavo amounts, split shares, and reload member names from the
-database.
+poll, and owner deletion also use Postgres. Changing a plan between poll and
+fixed-date modes clears date and time replies; ordinary title, note, and deadline
+edits preserve them. The old `/groups` expense API is retired. Its database
+schema remains in the migration history and existing deployments; no stored
+records are dropped by this change.
 
 Sign-in uses Supabase email links. The backend verifies each bearer token with
 Supabase Auth, maps that verified account to the TaraPlan profile, and replaces
@@ -50,7 +50,7 @@ client-supplied user IDs before route handlers run. Demo sign-in is available
 only for local development. Production API requests fail closed if Supabase
 Auth is not configured.
 
-Plan creation and group-expense creation require an `Idempotency-Key` header.
+Plan creation requires an `Idempotency-Key` header.
 The frontend reuses that key when the same JSON submission is retried and the
 backend replays the original response for 24 hours. A key cannot be reused for
 a different request. In Postgres mode, retry records are stored in the database

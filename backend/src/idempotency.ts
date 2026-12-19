@@ -1,4 +1,4 @@
-/** Deduplicates plan and group-expense creates for safe client retries. */
+/** Deduplicates plan creates for safe client retries. */
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { database } from "./database.js";
@@ -26,7 +26,7 @@ const retentionMs = 24 * 60 * 60 * 1000;
 function isCreateRequest(request: FastifyRequest) {
   if (request.method !== "POST") return false;
   const path = new URL(request.url, "http://localhost").pathname;
-  return path === "/plans" || /^\/groups\/[^/]+\/expenses$/.test(path);
+  return path === "/plans";
 }
 
 function requestHash(request: FastifyRequest) {

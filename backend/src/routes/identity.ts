@@ -3,8 +3,6 @@ import { app } from "../app.js";
 import {
   users,
   emailIndex,
-  groups,
-  expenses,
   plans,
   bodyOf,
   getUser,
@@ -172,32 +170,6 @@ app.post("/account/delete", async (request, reply) => {
         delete need.responsibleId;
       }
     }
-  }
-
-  const deletedGroupIds = new Set<string>();
-  for (const [groupId, group] of groups) {
-    if (!group.memberIds.includes(user.id)) continue;
-    group.memberIds = group.memberIds.filter(
-      (memberId) => memberId !== user.id,
-    );
-    if (group.ownerId === user.id) {
-      const replacementOwnerId = group.memberIds[0];
-      if (replacementOwnerId) group.ownerId = replacementOwnerId;
-      else {
-        groups.delete(groupId);
-        deletedGroupIds.add(groupId);
-      }
-    }
-  }
-  for (let index = expenses.length - 1; index >= 0; index--) {
-    const expense = expenses[index];
-    if (!expense) continue;
-    if (deletedGroupIds.has(expense.groupId) || expense.paidBy === user.id)
-      expenses.splice(index, 1);
-    else
-      expense.shares = expense.shares.filter(
-        (share) => share.userId !== user.id,
-      );
   }
 
   users.delete(user.id);
