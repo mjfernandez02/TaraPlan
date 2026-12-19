@@ -81,21 +81,13 @@ export default function EventDetails({
     [previewUrl],
   );
 
-  const totalCost = plan.costs.reduce((sum, item) => sum + item.amount, 0);
-  const memberCount = plan.contributions.length;
-  const totalContributions = plan.contributions.reduce(
-    (sum, item) => sum + item.amount,
+  const memberCount = plan.members.length;
+  const verifiedAmount = (plan.payments ?? []).reduce(
+    (sum, payment) => sum + (payment.status === "marked_paid" && payment.verifiedAt ? payment.amount : 0),
     0,
   );
-  const paidCount = plan.contributions.filter(
-    (item) => item.status === "marked_paid",
-  ).length;
-  const paidAmount = plan.contributions.reduce(
-    (sum, item) => sum + (item.status === "marked_paid" ? item.amount : 0),
-    0,
-  );
-  const progress = totalCost
-    ? Math.min(100, Math.round((paidAmount / totalCost) * 100))
+  const progress = plan.settlement.paidCostTotal
+    ? Math.min(100, Math.round((verifiedAmount / plan.settlement.paidCostTotal) * 100))
     : 0;
   const selectedOption = plan.options.find(
     (item) => item.id === plan.finalOptionId,
@@ -181,11 +173,9 @@ export default function EventDetails({
         userId={user.id}
         busy={busy}
         php={php}
-        totalCost={totalCost}
         memberCount={memberCount}
-        totalContributions={totalContributions}
-        paidCount={paidCount}
         progress={progress}
+        onVerifyPayment={actions.verifyPayment}
         mayManage={mayManage}
         openNeed={actions.openNeed}
         openCost={actions.openCost}

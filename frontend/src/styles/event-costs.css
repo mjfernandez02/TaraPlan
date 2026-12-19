@@ -20,7 +20,7 @@
   grid-template-columns: minmax(160px, 1.4fr) minmax(110px, 0.8fr) minmax(
       120px,
       1fr
-    ) minmax(95px, 0.7fr) auto;
+    ) minmax(110px, 0.9fr) minmax(95px, 0.7fr) auto;
   align-items: center;
   gap: 13px;
   padding: 14px 17px;
@@ -140,6 +140,72 @@
 .contribution-empty {
   margin: 8px 0;
 }
+.settlement-summary {
+  display: grid;
+  grid-template-columns: minmax(200px, 0.8fr) minmax(280px, 1.2fr);
+  gap: 24px;
+  padding: 24px;
+  margin: 36px 0 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+}
+.settlement-summary h2,
+.settlement-balances h3,
+.payment-toolbar h3 {
+  margin: 8px 0;
+  font: 400 23px var(--serif);
+}
+.settlement-summary p { margin: 0; color: #ccdad3; font-size: 11px; line-height: 1.5; }
+.settlement-summary ul,
+.settlement-balances ul { list-style: none; margin: 0; padding: 0; }
+.settlement-summary li {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) auto minmax(70px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid #ffffff2a;
+  font-size: 11px;
+}
+.settlement-summary li > span { color: #ccdad3; }
+.settlement-summary li > b { color: var(--lime); white-space: nowrap; }
+.settlement-summary li > small { grid-column: 1 / -1; color: #d8e98e; font-size: 9px; }
+.settlement-balances { padding: 18px 0 8px; }
+.settlement-legacy-note { padding: 10px 12px; background: #f3f6ef; color: var(--muted); font-size: 10px; line-height: 1.5; border-radius: 8px; }
+.settlement-balances ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.settlement-balances li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 10px;
+}
+.settlement-balances li strong { color: var(--green); }
+.payment-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 0; }
+.payment-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.payment-filters button {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--green);
+  font-size: 10px;
+  cursor: pointer;
+}
+.payment-filters button.active { background: var(--green); color: #fff; }
+.payment-list .contribution-heading,
+.payment-list .payment-row {
+  grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(80px, .8fr) 42px minmax(70px, .7fr) minmax(110px, .9fr) 45px;
+}
+.payment-status-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 18px; font-weight: 700; }
+.payment-status-icon.marked_paid { color: var(--green); background: #e7f0e8; }
+.payment-status-icon.unmarked { color: #b96d57; background: #fae9e2; }
+.payment-verify-control { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; }
+.payment-verify-control input { width: 16px; height: 16px; accent-color: var(--green); }
 .proof-preview,
 .proof-view {
   display: block;

@@ -164,6 +164,19 @@ export default function NeedCostDialogs({
               />
             </label>
             <label>
+              Paid by <span>Required when status is Paid</span>
+              <SelectControl
+                name="paidById"
+                defaultValue={cost?.paidById ?? ""}
+                includePlaceholderOption
+                placeholder="Choose payer"
+                options={plan.members.map((member) => ({
+                  value: member.id,
+                  label: member.displayName,
+                }))}
+              />
+            </label>
+            <label>
               Status
               <SelectControl
                 name="status"

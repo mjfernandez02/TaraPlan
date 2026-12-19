@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from "react";
 import type { Contribution, Plan, User } from "../planTypes";
-import { authFetch } from "../api";
+import { API_URL, authFetch } from "../api";
 
 type Dialog =
   | "event"
@@ -30,7 +30,7 @@ type Props = {
   setProofView: (value: { dataUrl: string; name?: string } | null) => void;
   setBusy: (busy: boolean) => void;
 };
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const API = API_URL;
 async function send<T>(path: string, body: unknown): Promise<T> {
   const response = await authFetch(`${API}${path}`, {
     method: "POST",
@@ -99,10 +99,12 @@ export default function useContributionActions({
   async function saveContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const memberId = String(form.get("memberId") ?? "");
+    const paymentId = String(form.get("paymentId") ?? "");
+    const payerId = String(form.get("payerId") ?? "");
+    const recipientId = String(form.get("recipientId") ?? "");
     const amount = Number(form.get("amount"));
-    if (!memberId || !Number.isFinite(amount)) {
-      notify("Choose a person and enter a valid contribution amount.");
+    if (!payerId || !recipientId || payerId === recipientId || !Number.isFinite(amount)) {
+      notify("Choose different payer and recipient members and enter a valid amount.");
       return;
     }
     setBusy(true);
@@ -113,17 +115,19 @@ export default function useContributionActions({
           ? null
           : undefined;
       const result = await send<{ plan: Plan }>(
-        `/plans/${plan.id}/contribution`,
+        `/plans/${plan.id}/payments`,
         {
           userId: user.id,
-          memberId,
+          ...(paymentId ? { paymentId } : {}),
+          payerId,
+          recipientId,
           amount,
           status: contributionStatus,
           proofDataUrl,
           proofImageName: proofFile?.name,
         },
       );
-      applyPlan(result, "Contribution details are saved for the group.");
+      applyPlan(result, "Payment details are saved for the group.");
       setProofFile(null);
       setPreviewUrl("");
     } catch (error) {
@@ -141,7 +145,7 @@ export default function useContributionActions({
     setBusy(true);
     try {
       const response = await authFetch(
-        `${API}/plans/${plan.id}/contributions/${item.userId}/proof?viewerId=${encodeURIComponent(user.id)}`,
+        `${API}/plans/${plan.id}/payments/${item.id}/proof?viewerId=${encodeURIComponent(user.id)}`,
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok)
@@ -159,5 +163,20 @@ export default function useContributionActions({
     }
   }
 
-  return { chooseProof, saveContribution, viewProof };
+  async function verifyPayment(item: Contribution, verified: boolean) {
+    setBusy(true);
+    try {
+      const result = await send<{ plan: Plan }>(
+        `/plans/${plan.id}/payments/${item.id}/verify`,
+        { userId: user.id, verified },
+      );
+      applyPlan(result, verified ? "Payment proof verified." : "Payment verification removed.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not update payment verification.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { chooseProof, saveContribution, viewProof, verifyPayment };
 }

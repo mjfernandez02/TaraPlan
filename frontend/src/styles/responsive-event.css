@@ -27,7 +27,7 @@
   }
   .cost-table-head,
   .cost-row {
-    min-width: 680px;
+    min-width: 800px;
   }
   .contribution-list {
     overflow-x: auto;
@@ -36,6 +36,10 @@
   .contribution-row {
     min-width: 700px;
   }
+  .payment-list .contribution-heading,
+  .payment-list .contribution-row { min-width: 900px; }
+  .settlement-summary { grid-template-columns: 1fr; gap: 12px; padding: 19px; }
+  .payment-toolbar { align-items: flex-start; flex-direction: column; }
   .event-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 11px;

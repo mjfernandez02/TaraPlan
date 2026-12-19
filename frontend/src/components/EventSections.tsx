@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Plan, PlanNeed, PlanCost, Contribution } from "../planTypes";
 import InfoHint from "./InfoHint";
 type Props = {
@@ -5,11 +6,9 @@ type Props = {
   userId: string;
   busy: boolean;
   php: (amount: number) => string;
-  totalCost: number;
   memberCount: number;
-  totalContributions: number;
-  paidCount: number;
   progress: number;
+  onVerifyPayment: (item: Contribution, verified: boolean) => void;
   mayManage: (creatorId: string) => boolean;
   openNeed: (
     dialog: "need-add" | "need-edit" | "need-delete",
@@ -28,11 +27,9 @@ export default function EventSections({
   userId,
   busy,
   php,
-  totalCost,
   memberCount,
-  totalContributions,
-  paidCount,
   progress,
+  onVerifyPayment,
   mayManage,
   openNeed,
   openCost,
@@ -40,8 +37,47 @@ export default function EventSections({
   openAddContribution,
   viewProof,
 }: Props) {
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">("all");
+  const payments = plan.payments ?? [];
+  const paidCostsMissingPayer = plan.costs.filter(
+    (cost) => cost.status === "paid" && !cost.paidById,
+  ).length;
+  const visiblePayments = payments.filter((payment) =>
+    paymentFilter === "all" ||
+    (paymentFilter === "paid" ? payment.status === "marked_paid" : payment.status === "unmarked"),
+  );
   return (
     <>
+      {plan.settlement.suggestedTransfers.length > 0 && (
+        <section className="settlement-summary">
+          <div>
+            <span className="eyebrow">SUGGESTED REIMBURSEMENTS</span>
+            <h2>Who should pay whom?</h2>
+            <p>Paid costs are split evenly. Only payments checked by the planner count toward balances.</p>
+          </div>
+          <ul>
+            {plan.settlement.suggestedTransfers.map((transfer) => {
+              const payer = plan.members.find((member) => member.id === transfer.payerId);
+              const recipient = plan.members.find((member) => member.id === transfer.recipientId);
+              const waitingForReview = payments.some((payment) =>
+                payment.payerId === transfer.payerId &&
+                payment.recipientId === transfer.recipientId &&
+                payment.status === "marked_paid" &&
+                !payment.verifiedAt,
+              );
+              return (
+                <li key={`${transfer.payerId}-${transfer.recipientId}`}>
+                  <strong>{payer?.displayName ?? "Member"}</strong>
+                  <span>pays</span>
+                  <strong>{recipient?.displayName ?? "Member"}</strong>
+                  <b>{php(transfer.amount)}</b>
+                  {waitingForReview && <small>Payment reported; awaiting planner check</small>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <section className="event-section">
         <div className="event-section-heading">
           <div>
@@ -111,9 +147,9 @@ export default function EventSections({
             <h2>
               What needs to be paid?{" "}
               <InfoHint>
-                Add each cost separately. Add people and their amounts, payment
-                status, and proof in Group Contributions below. TaraPlano records
-                updates but does not collect, transfer, or verify money.
+                Add each cost separately and choose who paid it when its status
+                becomes Paid. Paid costs are split evenly across current
+                members. The planner reviews proof; TaraPlan never moves money.
               </InfoHint>
             </h2>
           </div>
@@ -130,6 +166,7 @@ export default function EventSections({
               <span>WHAT FOR</span>
               <span>AMOUNT</span>
               <span>RESPONSIBLE</span>
+              <span>PAID BY</span>
               <span>STATUS</span>
               <span />
             </div>
@@ -141,6 +178,7 @@ export default function EventSections({
                 </strong>
                 <b>{php(item.amount)}</b>
                 <span>{item.responsibleName ?? "Unassigned"}</span>
+                <span>{item.paidByName ?? (item.status === "paid" ? "Payer not set" : "—")}</span>
                 <span
                   className={`status-pill ${item.status === "paid" ? "cost-paid" : "cost-planned"}`}
                 >
@@ -174,82 +212,99 @@ export default function EventSections({
       <section className="budget-panel">
         <div className="budget-summary">
           <div>
-            <span className="eyebrow">
-              GROUP CONTRIBUTIONS · {paidCount} / {memberCount} MARKED PAID
-            </span>
-            <h2>
-              {php(totalCost)} <small>total planned costs</small>
-            </h2>
+            <span className="eyebrow">SETTLEMENT OVERVIEW</span>
+            <h2>{php(plan.settlement.paidCostTotal)} <small>paid expenses to split</small></h2>
             <p>
-              {php(totalContributions)} assigned across {memberCount}{" "}
-              {memberCount === 1 ? "person" : "people"}
+              {memberCount} {memberCount === 1 ? "member" : "members"} · equal share {php(memberCount ? plan.settlement.paidCostTotal / memberCount : 0)} each
             </p>
           </div>
           <div className="progress-copy">
-            {plan.members.some(
-              (member) =>
-                !plan.contributions.some((item) => item.userId === member.id) &&
-                (member.id === userId || userId === plan.ownerId),
-            ) && (
-              <button className="button outline" onClick={openAddContribution}>
-                + Add a person
-              </button>
-            )}
+            <button className="button outline" onClick={openAddContribution}>
+              + Record a payment
+            </button>
             <strong>{progress}%</strong>
-            <span>of total planned costs covered by marked-paid contributions</span>
+            <span>of paid expenses reimbursed and verified by the planner</span>
           </div>
         </div>
-        <div className="budget-track">
-          <div style={{ width: `${progress}%` }} />
+        <div className="budget-track"><div style={{ width: `${progress}%` }} /></div>
+        {paidCostsMissingPayer > 0 && (
+          <p className="settlement-legacy-note">
+            {paidCostsMissingPayer} paid {paidCostsMissingPayer === 1 ? "cost has" : "costs have"} no payer selected and aren’t included in the split yet. Edit {paidCostsMissingPayer === 1 ? "it" : "them"} and choose who paid.
+          </p>
+        )}
+        {plan.contributions.length > 0 && (
+          <p className="settlement-legacy-note">
+            Earlier contribution entries are preserved, but don’t affect these
+            balances because they didn’t record who received each payment.
+          </p>
+        )}
+
+        <div className="settlement-balances">
+          <h3>Each member’s balance</h3>
+          <ul>
+            {plan.settlement.balances.map(({ userId: memberId, amount }) => {
+              const member = plan.members.find((entry) => entry.id === memberId);
+              return (
+                <li key={memberId}>
+                  <span>{member?.displayName ?? "Member"}</span>
+                  <strong>{amount > 0 ? `Should receive ${php(amount)}` : amount < 0 ? `Owes ${php(-amount)}` : "Settled"}</strong>
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        <div className="contribution-list">
-          <div className="contribution-heading">
-            <span>PERSON</span>
-            <span>AMOUNT</span>
-            <span>STATUS</span>
-            <span>PROOF PHOTO</span>
-            <span />
-          </div>
-          {plan.contributions.length === 0 && (
-            <div className="event-empty contribution-empty">
-              <strong>No people added yet.</strong>
-            </div>
-          )}
-          {plan.contributions.map((item) => (
-            <div className="contribution-row" key={item.userId}>
-              <strong>
-                {item.displayName}
-                {item.userId === userId ? " (you)" : ""}
-              </strong>
-              <span>{php(item.amount)}</span>
-              <span
-                className={`status-pill ${item.status === "marked_paid" ? "status-covered" : "status-needed"}`}
+
+        <div className="payment-toolbar">
+          <h3>Recorded reimbursements</h3>
+          <div className="payment-filters" role="group" aria-label="Filter payments by status">
+            {([
+              ["all", `All (${payments.length})`],
+              ["paid", `Paid (${payments.filter((payment) => payment.status === "marked_paid").length})`],
+              ["unpaid", `Not paid (${payments.filter((payment) => payment.status === "unmarked").length})`],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                className={paymentFilter === value ? "active" : ""}
+                aria-pressed={paymentFilter === value}
+                onClick={() => setPaymentFilter(value)}
               >
-                {item.status === "marked_paid"
-                  ? "Marked paid"
-                  : "Not marked paid"}
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="contribution-list payment-list">
+          <div className="contribution-heading">
+            <span>PAID BY</span><span>PAID TO</span><span>AMOUNT</span><span>STATUS</span><span>PROOF</span><span>PLANNER CHECK</span><span />
+          </div>
+          {visiblePayments.length === 0 ? (
+            <div className="event-empty contribution-empty">
+              <strong>{payments.length ? "No payments match this filter." : "No reimbursements recorded yet."}</strong>
+            </div>
+          ) : visiblePayments.map((item) => (
+            <div className="contribution-row payment-row" key={item.id}>
+              <strong>{item.payerName}{item.payerId === userId ? " (you)" : ""}</strong>
+              <span>{item.recipientName}</span>
+              <b>{php(item.amount)}</b>
+              <span className={`payment-status-icon ${item.status}`} role="img" aria-label={item.status === "marked_paid" ? "Paid" : "Not paid"} title={item.status === "marked_paid" ? "Paid" : "Not paid"}>
+                {item.status === "marked_paid" ? "✓" : "○"}
               </span>
               <span>
-                {item.proofImageName ? (
-                  <button
-                    className="proof-link"
-                    disabled={busy}
-                    onClick={() => void viewProof(item)}
-                  >
-                    View proof
-                  </button>
-                ) : (
-                  <small>No photo added</small>
-                )}
+                {item.proofImageName ? <button className="proof-link" disabled={busy} onClick={() => void viewProof(item)}>View proof</button> : <small>No proof</small>}
               </span>
+              <label className="payment-verify-control">
+                <input
+                  type="checkbox"
+                  checked={Boolean(item.verifiedAt)}
+                  disabled={busy || userId !== plan.ownerId || item.status !== "marked_paid" || !item.proofImageName}
+                  onChange={(event) => onVerifyPayment(item, event.target.checked)}
+                  aria-label={`Planner verification for payment from ${item.payerName} to ${item.recipientName}`}
+                />
+                <span>{item.verifiedAt ? "Verified" : item.proofImageName ? "Check proof" : "Proof needed"}</span>
+              </label>
               <span>
-                {(item.userId === userId || userId === plan.ownerId) && (
-                  <button
-                    className="row-edit"
-                    onClick={() => openPayment(item)}
-                  >
-                    Edit
-                  </button>
+                {(item.payerId === userId || userId === plan.ownerId) && (
+                  <button className="row-edit" onClick={() => openPayment(item)}>Edit</button>
                 )}
               </span>
             </div>

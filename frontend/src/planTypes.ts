@@ -26,17 +26,38 @@ export type PlanCost = {
   amount: number;
   responsibleId?: string;
   responsibleName?: string;
+  paidById?: string;
+  paidByName?: string;
   status: "planned" | "paid";
   createdById: string;
   createdByName: string;
 };
 export type Contribution = {
+  id: string;
+  payerId: string;
+  payerName: string;
+  recipientId: string;
+  recipientName: string;
+  amount: number;
+  status: "unmarked" | "marked_paid";
+  verifiedAt?: string;
+  verifiedById?: string;
+  proofImageName?: string;
+  updatedAt: string;
+};
+export type LegacyContribution = {
   userId: string;
   displayName: string;
   amount: number;
   status: "unmarked" | "marked_paid";
   proofImageName?: string;
   updatedAt: string;
+};
+export type PlanSettlement = {
+  paidCostTotal: number;
+  memberShares: { userId: string; amount: number }[];
+  balances: { userId: string; amount: number }[];
+  suggestedTransfers: { payerId: string; recipientId: string; amount: number }[];
 };
 export type Plan = {
   id: string;
@@ -63,7 +84,9 @@ export type Plan = {
   selectedOption?: PlanOption;
   needs: PlanNeed[];
   costs: PlanCost[];
-  contributions: Contribution[];
+  contributions: LegacyContribution[];
+  payments: Contribution[];
+  settlement: PlanSettlement;
   viewerResponse?: "joined" | "declined" | "pending";
   availabilityCounts: { date: string; count: number }[];
   myAvailability?: string[];

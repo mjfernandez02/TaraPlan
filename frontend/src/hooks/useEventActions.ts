@@ -222,6 +222,7 @@ export default function useEventActions({
       title: form.get("title"),
       amount: Number(form.get("amount")),
       responsibleId: form.get("responsibleId"),
+      paidById: form.get("paidById"),
       status: form.get("status"),
     };
     const path =

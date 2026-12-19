@@ -128,30 +128,46 @@ function createLines(plan: Plan): PdfLine[] {
     lines.push({ text: "No shared costs added.", kind: "body" });
   }
 
-  const paidContributions = plan.contributions.filter(
+  const paidPayments = (plan.payments ?? []).filter(
     (item) => item.status === "marked_paid",
   ).length;
   lines.push({ text: "", kind: "body" });
   lines.push({
-    text: `GROUP CONTRIBUTIONS (${paidContributions}/${plan.contributions.length} MARKED PAID)`,
+    text: `REIMBURSEMENTS (${paidPayments}/${(plan.payments ?? []).length} REPORTED PAID)`,
     kind: "section",
   });
-  if (plan.contributions.length) {
-    for (const item of plan.contributions) {
-      const status =
-        item.status === "marked_paid" ? "MARKED PAID" : "NOT MARKED PAID";
+  if (plan.payments?.length) {
+    for (const item of plan.payments) {
+      const status = item.verifiedAt
+        ? "VERIFIED BY PLANNER"
+        : item.status === "marked_paid"
+          ? "REPORTED PAID · AWAITING PLANNER CHECK"
+          : "NOT PAID";
       lines.push({
-        text: `${item.displayName} - ${money(item.amount)} - ${status}`,
+        text: `${item.payerName} pays ${item.recipientName} - ${money(item.amount)} - ${status}`,
         kind: "body",
       });
     }
   } else {
-    lines.push({ text: "No contribution updates yet.", kind: "body" });
+    lines.push({ text: "No reimbursement payments recorded yet.", kind: "body" });
+  }
+  if (plan.contributions.length) {
+    lines.push({
+      text: "Earlier contribution entries are preserved, but excluded from balances because they did not record a payment recipient.",
+      kind: "small",
+    });
+  }
+
+  lines.push({ text: `Paid expenses to split equally: ${money(plan.settlement.paidCostTotal)}`, kind: "body" });
+  for (const transfer of plan.settlement.suggestedTransfers) {
+    const payer = plan.members.find((member) => member.id === transfer.payerId)?.displayName ?? "Member";
+    const recipient = plan.members.find((member) => member.id === transfer.recipientId)?.displayName ?? "Member";
+    lines.push({ text: `Suggested: ${payer} pays ${recipient} ${money(transfer.amount)}`, kind: "body" });
   }
 
   lines.push({ text: "", kind: "body" });
   lines.push({
-    text: "Proof photos are not included. Payment statuses are member updates and are not verified by TaraPlano.",
+    text: "Proof photos are not included. Reported payments affect balances only after the planner checks the proof. TaraPlan does not transfer money.",
     kind: "small",
   });
   return lines;

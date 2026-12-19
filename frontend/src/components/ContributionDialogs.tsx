@@ -36,36 +36,31 @@ export default function ContributionDialogs({
   chooseProof,
   saveContribution,
 }: Props) {
-  const unassignedMembers = plan.members.filter(
-    (member) =>
-      !plan.contributions.some((item) => item.userId === member.id) &&
-      (userId === plan.ownerId || member.id === userId),
-  );
-
   return (
     <>
       {(dialog === "contribution-add" || dialog === "payment") && (
         <>
-          <span className="eyebrow">GROUP CONTRIBUTION</span>
+          <span className="eyebrow">REIMBURSEMENT</span>
           <h2 id="event-dialog-title">
             {dialog === "contribution-add"
-              ? "Add a person"
-              : `Edit ${contribution?.displayName ?? "contribution"}`}
+              ? "Record a payment"
+              : `Edit payment from ${contribution?.payerName ?? "member"}`}
             <InfoHint>
-              Record the amount this person will pay, their status, and optional
-              proof. Proof photos can be PNG, JPEG, or WebP up to 2 MB. TaraPlano
-              records updates but does not verify payments.
+              Record who paid whom. Only the planner can verify a payment, and
+              only verified reimbursements change the suggested balances.
             </InfoHint>
           </h2>
           <form className="option-form" onSubmit={saveContribution}>
-            {dialog === "contribution-add" ? (
+            <input type="hidden" name="paymentId" value={contribution?.id ?? ""} />
+            {(dialog === "contribution-add" || dialog === "payment") && userId === plan.ownerId ? (
               <label>
-                Person
+                Payer
                 <SelectControl
-                  name="memberId"
+                  name="payerId"
                   required
-                  placeholder="Pick a person"
-                  options={unassignedMembers.map((member) => ({
+                  defaultValue={contribution?.payerId ?? ""}
+                  placeholder="Choose who paid"
+                  options={plan.members.map((member) => ({
                     value: member.id,
                     label: member.displayName,
                   }))}
@@ -74,16 +69,20 @@ export default function ContributionDialogs({
             ) : (
               <input
                 type="hidden"
-                name="memberId"
-                value={contribution?.userId ?? ""}
+                name="payerId"
+                value={contribution?.payerId ?? userId}
               />
             )}
-            {dialog === "contribution-add" &&
-              unassignedMembers.length === 0 && (
-                <p className="soft-warning">
-                  Everyone in the group already has a contribution.
-                </p>
-              )}
+            <label>
+              Recipient
+              <SelectControl
+                name="recipientId"
+                required
+                defaultValue={contribution?.recipientId ?? ""}
+                placeholder="Choose who received it"
+                options={plan.members.map((member) => ({ value: member.id, label: member.displayName }))}
+              />
+            </label>
             <label>
               Amount to pay (PHP)
               <input
@@ -140,17 +139,13 @@ export default function ContributionDialogs({
             )}
             <button
               className="button primary full"
-              disabled={
-                busy ||
-                (dialog === "contribution-add" &&
-                  unassignedMembers.length === 0)
-              }
+              disabled={busy}
             >
               {busy
                 ? "Saving…"
                 : dialog === "contribution-add"
-                  ? "Add person"
-                  : "Save contribution"}
+                  ? "Record payment"
+                  : "Save payment"}
             </button>
           </form>
         </>
@@ -167,8 +162,8 @@ export default function ContributionDialogs({
             alt="Proof photo shared by a group member"
           />
           <p className="dialog-intro">
-            This photo was shared by a group member. TaraPlano does not verify
-            payments.
+              The planner can check this proof. TaraPlan does not independently
+              confirm or move the money.
           </p>
         </>
       )}
