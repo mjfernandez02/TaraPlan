@@ -101,10 +101,14 @@ export default function useContributionActions({
     const form = new FormData(event.currentTarget);
     const paymentId = String(form.get("paymentId") ?? "");
     const payerId = String(form.get("payerId") ?? "");
-    const recipientId = String(form.get("recipientId") ?? "");
+    const recipientId = String(form.get("recipientId") ?? "") || null;
     const amount = Number(form.get("amount"));
-    if (!payerId || !recipientId || payerId === recipientId || !Number.isFinite(amount)) {
-      notify("Choose different payer and recipient members and enter a valid amount.");
+    if (!payerId || (recipientId && payerId === recipientId) || !Number.isFinite(amount)) {
+      notify(
+        recipientId && payerId === recipientId
+          ? "Choose a different recipient, or leave it blank for the shared fund."
+          : "Choose different payer and recipient members and enter a valid amount.",
+      );
       return;
     }
     setBusy(true);

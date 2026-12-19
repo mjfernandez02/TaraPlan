@@ -14,6 +14,7 @@ type Props = {
   setDialog: (dialog: Dialog | null) => void;
   busy: boolean;
   plan: Plan;
+  userId: string;
   need: PlanNeed | null;
   cost: PlanCost | null;
   saveNeed: (event: FormEvent<HTMLFormElement>) => void;
@@ -26,6 +27,7 @@ export default function NeedCostDialogs({
   setDialog,
   busy,
   plan,
+  userId,
   need,
   cost,
   saveNeed,
@@ -164,27 +166,16 @@ export default function NeedCostDialogs({
               />
             </label>
             <label>
-              Paid by <span>Required when status is Paid</span>
+              Paid by <span>Defaults to you</span>
               <SelectControl
                 name="paidById"
-                defaultValue={cost?.paidById ?? ""}
+                defaultValue={cost?.paidById ?? userId}
                 includePlaceholderOption
                 placeholder="Choose payer"
                 options={plan.members.map((member) => ({
                   value: member.id,
                   label: member.displayName,
                 }))}
-              />
-            </label>
-            <label>
-              Status
-              <SelectControl
-                name="status"
-                defaultValue={cost?.status ?? "planned"}
-                options={[
-                  { value: "planned", label: "Planned" },
-                  { value: "paid", label: "Paid" },
-                ]}
               />
             </label>
             <button className="button primary full" disabled={busy}>

@@ -17,10 +17,7 @@
 .cost-table-head,
 .cost-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1.4fr) minmax(110px, 0.8fr) minmax(
-      120px,
-      1fr
-    ) minmax(110px, 0.9fr) minmax(95px, 0.7fr) auto;
+  grid-template-columns: minmax(0, 1fr) 160px 120px;
   align-items: center;
   gap: 13px;
   padding: 14px 17px;
@@ -31,6 +28,9 @@
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
+}
+.cost-table-head > :nth-child(2) {
+  text-align: right;
 }
 .cost-row {
   border-bottom: 1px solid var(--line);
@@ -43,9 +43,11 @@
 }
 .cost-row > b {
   font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
 }
-.cost-row .status-pill {
-  min-width: 80px;
+.cost-row .row-actions {
+  justify-content: flex-end;
 }
 .budget-panel {
   padding: 25px;
@@ -186,17 +188,51 @@
 }
 .settlement-balances li strong { color: var(--green); }
 .payment-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 0; }
-.payment-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.payment-filters button {
+.payment-filter-dropdown { position: relative; }
+.payment-filter-dropdown > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
   padding: 7px 11px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: #fff;
   color: var(--green);
   font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.payment-filter-dropdown > summary::-webkit-details-marker { display: none; }
+.payment-filter-dropdown > summary svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.payment-filter-current { color: var(--muted); font-weight: 400; }
+.payment-filter-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 30px #1d3e351a;
+}
+.payment-filter-menu button {
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 10px;
+  text-align: left;
   cursor: pointer;
 }
-.payment-filters button.active { background: var(--green); color: #fff; }
+.payment-filter-menu button:hover,
+.payment-filter-menu button.active { background: #e7f0e8; color: var(--green); }
 .payment-list .contribution-heading,
 .payment-list .payment-row {
   grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(80px, .8fr) 42px minmax(70px, .7fr) minmax(110px, .9fr) 45px;

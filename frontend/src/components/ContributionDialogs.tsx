@@ -46,8 +46,8 @@ export default function ContributionDialogs({
               ? "Record a payment"
               : `Edit payment from ${contribution?.payerName ?? "member"}`}
             <InfoHint>
-              Record who paid whom. Only the planner can verify a payment, and
-              only verified reimbursements change the suggested balances.
+              Leave the recipient empty to log payment into the shared fund.
+              Only payments to a named member affect suggested reimbursements.
             </InfoHint>
           </h2>
           <form className="option-form" onSubmit={saveContribution}>
@@ -74,12 +74,12 @@ export default function ContributionDialogs({
               />
             )}
             <label>
-              Recipient
+              Recipient <span>Optional</span>
               <SelectControl
                 name="recipientId"
-                required
                 defaultValue={contribution?.recipientId ?? ""}
-                placeholder="Choose who received it"
+                includePlaceholderOption
+                placeholder="Shared fund (planner collects)"
                 options={plan.members.map((member) => ({ value: member.id, label: member.displayName }))}
               />
             </label>

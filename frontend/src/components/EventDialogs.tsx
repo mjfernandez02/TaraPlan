@@ -164,6 +164,7 @@ export default function EventDialogs(props: Props) {
               setDialog={setDialog}
               busy={busy}
               plan={plan}
+              userId={userId}
               need={need}
               cost={cost}
               saveNeed={saveNeed}

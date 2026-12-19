@@ -27,7 +27,7 @@
   }
   .cost-table-head,
   .cost-row {
-    min-width: 800px;
+    min-width: 520px;
   }
   .contribution-list {
     overflow-x: auto;

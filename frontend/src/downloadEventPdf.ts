@@ -117,13 +117,12 @@ function createLines(plan: Plan): PdfLine[] {
       const responsible = item.responsibleName
         ? ` · Responsible: ${item.responsibleName}`
         : " · Unassigned";
-      const status = item.status === "paid" ? "Paid" : "Planned";
       lines.push({
-        text: `${item.title} - ${money(item.amount)} · ${status}${responsible}`,
+        text: `${item.title} - ${money(item.amount)}${responsible}`,
         kind: "body",
       });
     }
-    lines.push({ text: `Total planned costs: ${money(total)}`, kind: "body" });
+    lines.push({ text: `Paid expenses to split: ${money(total)}`, kind: "body" });
   } else {
     lines.push({ text: "No shared costs added.", kind: "body" });
   }

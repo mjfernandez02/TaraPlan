@@ -37,14 +37,22 @@ export default function EventSections({
   openAddContribution,
   viewProof,
 }: Props) {
-  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid">("all");
+  const [paymentFilter, setPaymentFilter] = useState<"all" | "paid" | "unpaid" | "verified" | "unverified">("all");
   const payments = plan.payments ?? [];
-  const paidCostsMissingPayer = plan.costs.filter(
-    (cost) => cost.status === "paid" && !cost.paidById,
-  ).length;
+  const paymentFilters = [
+    ["all", `All (${payments.length})`],
+    ["paid", `Paid (${payments.filter((payment) => payment.status === "marked_paid").length})`],
+    ["unpaid", `Not paid (${payments.filter((payment) => payment.status === "unmarked").length})`],
+    ["verified", `Verified (${payments.filter((payment) => Boolean(payment.verifiedAt)).length})`],
+    ["unverified", `Not verified (${payments.filter((payment) => !payment.verifiedAt).length})`],
+  ] as const;
+  const selectedPaymentFilter = paymentFilters.find(([value]) => value === paymentFilter)?.[1].replace(/ \(\d+\)$/, "") ?? "All";
   const visiblePayments = payments.filter((payment) =>
     paymentFilter === "all" ||
-    (paymentFilter === "paid" ? payment.status === "marked_paid" : payment.status === "unmarked"),
+    (paymentFilter === "paid" && payment.status === "marked_paid") ||
+    (paymentFilter === "unpaid" && payment.status === "unmarked") ||
+    (paymentFilter === "verified" && Boolean(payment.verifiedAt)) ||
+    (paymentFilter === "unverified" && !payment.verifiedAt),
   );
   return (
     <>
@@ -147,9 +155,9 @@ export default function EventSections({
             <h2>
               What needs to be paid?{" "}
               <InfoHint>
-                Add each cost separately and choose who paid it when its status
-                becomes Paid. Paid costs are split evenly across current
-                members. The planner reviews proof; TaraPlan never moves money.
+                Every shared cost is included in the even split as soon as it
+                is added. Choose who covered it. The planner reviews payment
+                proof; TaraPlan never moves money.
               </InfoHint>
             </h2>
           </div>
@@ -165,9 +173,6 @@ export default function EventSections({
             <div className="cost-table-head">
               <span>WHAT FOR</span>
               <span>AMOUNT</span>
-              <span>RESPONSIBLE</span>
-              <span>PAID BY</span>
-              <span>STATUS</span>
               <span />
             </div>
             {plan.costs.map((item) => (
@@ -177,13 +182,6 @@ export default function EventSections({
                   <small>Added by {item.createdByName}</small>
                 </strong>
                 <b>{php(item.amount)}</b>
-                <span>{item.responsibleName ?? "Unassigned"}</span>
-                <span>{item.paidByName ?? (item.status === "paid" ? "Payer not set" : "—")}</span>
-                <span
-                  className={`status-pill ${item.status === "paid" ? "cost-paid" : "cost-planned"}`}
-                >
-                  {item.status === "paid" ? "Paid" : "Planned"}
-                </span>
                 {mayManage(item.createdById) ? (
                   <div className="row-actions">
                     <button onClick={() => openCost("cost-edit", item)}>
@@ -227,11 +225,6 @@ export default function EventSections({
           </div>
         </div>
         <div className="budget-track"><div style={{ width: `${progress}%` }} /></div>
-        {paidCostsMissingPayer > 0 && (
-          <p className="settlement-legacy-note">
-            {paidCostsMissingPayer} paid {paidCostsMissingPayer === 1 ? "cost has" : "costs have"} no payer selected and aren’t included in the split yet. Edit {paidCostsMissingPayer === 1 ? "it" : "them"} and choose who paid.
-          </p>
-        )}
         {plan.contributions.length > 0 && (
           <p className="settlement-legacy-note">
             Earlier contribution entries are preserved, but don’t affect these
@@ -256,22 +249,30 @@ export default function EventSections({
 
         <div className="payment-toolbar">
           <h3>Recorded reimbursements</h3>
-          <div className="payment-filters" role="group" aria-label="Filter payments by status">
-            {([
-              ["all", `All (${payments.length})`],
-              ["paid", `Paid (${payments.filter((payment) => payment.status === "marked_paid").length})`],
-              ["unpaid", `Not paid (${payments.filter((payment) => payment.status === "unmarked").length})`],
-            ] as const).map(([value, label]) => (
-              <button
-                key={value}
-                className={paymentFilter === value ? "active" : ""}
-                aria-pressed={paymentFilter === value}
-                onClick={() => setPaymentFilter(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <details className="payment-filter-dropdown">
+            <summary aria-label={`Filter payments: ${selectedPaymentFilter}`}>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3 4h14l-5.5 6.2v4.5l-3 1.5v-6L3 4Z" />
+              </svg>
+              <span>Filter</span>
+              <span className="payment-filter-current">{selectedPaymentFilter}</span>
+            </summary>
+            <div className="payment-filter-menu" role="group" aria-label="Filter payments">
+              {paymentFilters.map(([value, label]) => (
+                <button
+                  key={value}
+                  className={paymentFilter === value ? "active" : ""}
+                  aria-pressed={paymentFilter === value}
+                  onClick={(event) => {
+                    setPaymentFilter(value);
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
         </div>
         <div className="contribution-list payment-list">
           <div className="contribution-heading">
