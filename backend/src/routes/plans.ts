@@ -1,6 +1,13 @@
 /** Plan creation, invitations, and finalization endpoints. */
 import { app } from "../app.js";
-import { plans, validDate, publicPlan, bodyOf, getUser } from "../domain.js";
+import {
+  plans,
+  validDate,
+  publicPlan,
+  bodyOf,
+  getUser,
+  removePlanMemberFromMemory,
+} from "../domain.js";
 import type { Plan } from "../domain.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { database } from "../database.js";
@@ -19,6 +26,7 @@ import {
   listPlansInDatabase,
   reopenPlanPollInDatabase,
   respondToInviteInDatabase,
+  removePlanMemberInDatabase,
 } from "../repositories/planRepository.js";
 
 function eventTimeValue(value: string) {
@@ -379,13 +387,73 @@ app.post("/invites/:token/respond", async (request, reply) => {
   plan.responses.set(user.id, body.response);
   if (body.response === "joined" && !plan.memberIds.includes(user.id))
     plan.memberIds.push(user.id);
-  if (body.response === "declined") {
-    plan.memberIds = plan.memberIds.filter((memberId) => memberId !== user.id);
-    plan.availability.delete(user.id);
-    plan.timeAvailability.delete(user.id);
-    plan.optionVotes.delete(user.id);
-    plan.contributions.delete(user.id);
+  if (body.response === "declined" && plan.memberIds.includes(user.id))
+    removePlanMemberFromMemory(plan, user.id);
+  else if (body.response === "declined")
+    plan.responses.set(user.id, "declined");
+  return { plan: publicPlan(plan, user.id, true) };
+});
+
+app.post("/plans/:planId/leave", async (request, reply) => {
+  const { planId } = request.params as { planId: string };
+  const body = bodyOf<{ userId?: unknown }>(request);
+  const user = database && isUuid(body.userId)
+    ? await findUserInDatabase(body.userId)
+    : database
+      ? undefined
+      : getUser(body.userId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before leaving this plan." });
+  if (database) {
+    if (!isUuid(planId)) return reply.code(404).send({ error: "Plan not found." });
+    const result = await removePlanMemberInDatabase({
+      planId, actorId: user.id, memberId: user.id,
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { left: true };
   }
+  const plan = plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (user.id === plan.ownerId)
+    return reply.code(409).send({ error: "The organizer cannot leave their plan." });
+  if (!removePlanMemberFromMemory(plan, user.id))
+    return reply.code(404).send({ error: "You are no longer a member of this plan." });
+  return { left: true };
+});
+
+app.post("/plans/:planId/members/:memberId/remove", async (request, reply) => {
+  const { planId, memberId } = request.params as { planId: string; memberId: string };
+  const body = bodyOf<{ userId?: unknown }>(request);
+  const user = database && isUuid(body.userId)
+    ? await findUserInDatabase(body.userId)
+    : database
+      ? undefined
+      : getUser(body.userId);
+  if (!user)
+    return reply
+      .code(401)
+      .send({ error: "Sign in before managing members." });
+  if (database) {
+    if (!isUuid(planId) || !isUuid(memberId))
+      return reply.code(404).send({ error: "Plan or member not found." });
+    const result = await removePlanMemberInDatabase({
+      planId, actorId: user.id, memberId,
+    });
+    if ("status" in result)
+      return reply.code(result.status).send({ error: result.error });
+    return { plan: publicPlan(result.plan, user.id, true) };
+  }
+  const plan = plans.get(planId);
+  if (!plan) return reply.code(404).send({ error: "Plan not found." });
+  if (user.id !== plan.ownerId)
+    return reply.code(403).send({ error: "Only the organizer can remove another member." });
+  if (memberId === plan.ownerId)
+    return reply.code(409).send({ error: "The organizer cannot be removed from their plan." });
+  if (!removePlanMemberFromMemory(plan, memberId))
+    return reply.code(404).send({ error: "This member is no longer in the plan." });
   return { plan: publicPlan(plan, user.id, true) };
 });
 

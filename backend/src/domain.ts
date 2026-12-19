@@ -190,3 +190,25 @@ export function bodyOf<T>(request: FastifyRequest): T {
 export function getUser(userId: unknown): User | undefined {
   return typeof userId === "string" ? users.get(userId) : undefined;
 }
+
+/** Removes one non-organizer and clears that member’s private participation data. */
+export function removePlanMemberFromMemory(plan: Plan, memberId: string) {
+  if (memberId === plan.ownerId || !plan.memberIds.includes(memberId)) return false;
+  plan.responses.set(memberId, "declined");
+  plan.memberIds = plan.memberIds.filter((id) => id !== memberId);
+  plan.availability.delete(memberId);
+  plan.timeAvailability.delete(memberId);
+  plan.optionVotes.delete(memberId);
+  plan.contributions.delete(memberId);
+  for (const option of plan.options)
+    if (option.createdById === memberId) option.createdById = plan.ownerId;
+  for (const item of plan.needs) {
+    if (item.createdById === memberId) item.createdById = plan.ownerId;
+    if (item.responsibleId === memberId) delete item.responsibleId;
+  }
+  for (const item of plan.costs) {
+    if (item.createdById === memberId) item.createdById = plan.ownerId;
+    if (item.responsibleId === memberId) delete item.responsibleId;
+  }
+  return true;
+}

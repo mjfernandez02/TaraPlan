@@ -521,6 +521,30 @@ export async function findPlanByInviteInDatabase(token: string): Promise<Plan | 
   return result.rows[0] ? findPlanInDatabase(result.rows[0].id) : undefined;
 }
 
+async function preserveMemberCreatedContent(
+  client: import("pg").PoolClient,
+  planId: string,
+  memberId: string,
+  ownerId: string,
+) {
+  await client.query(
+    "UPDATE time_suggestions SET suggested_by = $3 WHERE plan_id = $1 AND suggested_by = $2",
+    [planId, memberId, ownerId],
+  );
+  await client.query(
+    "UPDATE plan_options SET created_by = $3 WHERE plan_id = $1 AND created_by = $2",
+    [planId, memberId, ownerId],
+  );
+  await client.query(
+    "UPDATE plan_needs SET created_by = $3 WHERE plan_id = $1 AND created_by = $2",
+    [planId, memberId, ownerId],
+  );
+  await client.query(
+    "UPDATE plan_costs SET created_by = $3 WHERE plan_id = $1 AND created_by = $2",
+    [planId, memberId, ownerId],
+  );
+}
+
 export async function respondToInviteInDatabase(
   planId: string, userId: string, response: PlanResponse,
 ): Promise<{ plan?: Plan; ownerId?: string }> {
@@ -549,6 +573,7 @@ export async function respondToInviteInDatabase(
          ON CONFLICT (plan_id, user_id) DO NOTHING`, [planId, userId],
       );
     } else {
+      await preserveMemberCreatedContent(client, planId, userId, planRow.owner_id);
       await client.query(
         "DELETE FROM plan_members WHERE plan_id = $1 AND user_id = $2",
         [planId, userId],
@@ -565,6 +590,71 @@ export async function respondToInviteInDatabase(
   } finally {
     client.release();
   }
+}
+
+type MemberRemovalResult =
+  | { plan: Plan }
+  | { status: 403 | 404 | 409; error: string };
+
+/** Removes a member atomically; shared entries remain attributed to the organizer. */
+export async function removePlanMemberInDatabase(input: {
+  planId: string;
+  actorId: string;
+  memberId: string;
+}): Promise<MemberRemovalResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const planResult = await client.query<{ owner_id: string }>(
+      "SELECT owner_id FROM plans WHERE id = $1 FOR UPDATE", [input.planId],
+    );
+    const plan = planResult.rows[0];
+    if (!plan) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Plan not found." };
+    }
+    if (input.memberId === plan.owner_id) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "The organizer cannot leave or be removed from their plan." };
+    }
+    if (input.actorId !== plan.owner_id && input.actorId !== input.memberId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the organizer can remove another member." };
+    }
+    const membership = await client.query(
+      "SELECT 1 FROM plan_members WHERE plan_id = $1 AND user_id = $2 FOR UPDATE",
+      [input.planId, input.memberId],
+    );
+    if (!membership.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "This member is no longer in the plan." };
+    }
+    await preserveMemberCreatedContent(
+      client, input.planId, input.memberId, plan.owner_id,
+    );
+    await client.query(
+      `INSERT INTO invitation_responses (plan_id, user_id, response, responded_at)
+       VALUES ($1, $2, 'declined', now())
+       ON CONFLICT (plan_id, user_id) DO UPDATE
+         SET response = 'declined', responded_at = now()`,
+      [input.planId, input.memberId],
+    );
+    await client.query(
+      "DELETE FROM plan_members WHERE plan_id = $1 AND user_id = $2",
+      [input.planId, input.memberId],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  const updated = await findPlanInDatabase(input.planId);
+  return updated
+    ? { plan: updated }
+    : { status: 404, error: "Plan not found." };
 }
 
 type WorkflowResult =
