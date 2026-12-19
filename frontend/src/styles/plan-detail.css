@@ -173,6 +173,13 @@
   padding: 0 10px;
   white-space: nowrap;
 }
+.time-suggest-cancel {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
 .time-suggest-form input {
   min-width: 0;
   flex: 1;
@@ -189,30 +196,56 @@
   background: white;
 }
 .time-vote-option {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 43px;
-  padding: 9px 11px;
+  gap: 7px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: white;
   color: var(--ink);
   font-size: 11px;
+}
+.time-vote-choice {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
   text-align: left;
   cursor: pointer;
 }
+.time-vote-choice > span:first-child { font-size: 11px; font-weight: 700; }
+.time-vote-meta { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
 .time-vote-option small {
   color: var(--muted);
   font-size: 9px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .time-vote-option.picked {
   border-color: #a5c997;
   background: #eff6e8;
   color: var(--green);
 }
+.time-suggestion-actions { display: flex; gap: 3px; }
+.time-suggestion-actions button {
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--green);
+  font-size: 9px;
+  cursor: pointer;
+}
+.time-suggestion-actions button:last-child { color: #ae694f; }
+.time-suggestion-actions button:hover { background: #edf2e9; }
 .date-option {
   border: 1px solid var(--line);
   background: #fbfaf6;

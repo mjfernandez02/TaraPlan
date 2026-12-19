@@ -254,6 +254,8 @@ export default function App() {
               onInvite={app.copyInvite}
               onSaveAvailability={app.saveAvailability}
               onSuggestTime={app.suggestTime}
+              onEditTimeSuggestion={app.editTimeSuggestion}
+              onDeleteTimeSuggestion={app.deleteTimeSuggestion}
               onPlanChange={updatePlan}
               onOpenEvent={() =>
                 app.navigate(`/plans/${app.activePlan!.id}/event`, "event")

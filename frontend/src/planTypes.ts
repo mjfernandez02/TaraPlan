@@ -28,7 +28,6 @@ export type PlanCost = {
   responsibleName?: string;
   paidById?: string;
   paidByName?: string;
-  status: "planned" | "paid";
   createdById: string;
   createdByName: string;
 };
@@ -36,7 +35,7 @@ export type Contribution = {
   id: string;
   payerId: string;
   payerName: string;
-  recipientId: string;
+  recipientId: string | null;
   recipientName: string;
   amount: number;
   status: "unmarked" | "marked_paid";
@@ -91,6 +90,11 @@ export type Plan = {
   availabilityCounts: { date: string; count: number }[];
   myAvailability?: string[];
   timeSuggestions: string[];
+  timeSuggestionDetails?: {
+    time: string;
+    suggestedById: string;
+    suggestedByName: string;
+  }[];
   timeAvailabilityCounts: { time: string; count: number }[];
   myTimeAvailability?: string[];
 };

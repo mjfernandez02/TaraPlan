@@ -22,6 +22,8 @@ type Props = {
   onInvite: (plan: Plan) => void;
   onSaveAvailability: (dates: string[], times: string[]) => void;
   onSuggestTime: (time: string) => void;
+  onEditTimeSuggestion: (oldTime: string, newTime: string) => Promise<boolean>;
+  onDeleteTimeSuggestion: (time: string) => void;
   onPlanChange: (plan: Plan) => void;
   onOpenEvent: () => void;
   notify: (message: string) => void;
@@ -36,6 +38,8 @@ export default function PlanPage({
   onInvite,
   onSaveAvailability,
   onSuggestTime,
+  onEditTimeSuggestion,
+  onDeleteTimeSuggestion,
   onPlanChange,
   onOpenEvent,
   notify,
@@ -44,6 +48,7 @@ export default function PlanPage({
   const [suggestedHour, setSuggestedHour] = useState("08");
   const [suggestedMinute, setSuggestedMinute] = useState("00");
   const [suggestedPeriod, setSuggestedPeriod] = useState<"AM" | "PM">("AM");
+  const [editingTime, setEditingTime] = useState<string | null>(null);
   const suggestedTime = `${suggestedHour}:${suggestedMinute} ${suggestedPeriod}`;
   const selectedTimes = plan.myTimeAvailability ?? [];
   const timeCounts = Object.fromEntries(
@@ -57,11 +62,29 @@ export default function PlanPage({
     onSaveAvailability(plan.myAvailability ?? [], times);
   }
 
-  function submitTimeSuggestion(event: FormEvent<HTMLFormElement>) {
+  async function submitTimeSuggestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalizedTime = parseTimeInput(suggestedTime);
     if (!normalizedTime) return;
-    onSuggestTime(normalizedTime);
+    if (editingTime) {
+      if (await onEditTimeSuggestion(editingTime, normalizedTime))
+        setEditingTime(null);
+    } else {
+      onSuggestTime(normalizedTime);
+    }
+  }
+
+  function startEditingTime(time: string) {
+    const [hours, minutes] = time.split(":").map(Number);
+    setSuggestedHour(String(hours % 12 || 12).padStart(2, "0"));
+    setSuggestedMinute(String(minutes).padStart(2, "0"));
+    setSuggestedPeriod(hours < 12 ? "AM" : "PM");
+    setEditingTime(time);
+  }
+
+  function removeTimeSuggestion(time: string) {
+    if (window.confirm(`Remove ${displayTime(time)}? Votes for this time will be cleared.`))
+      onDeleteTimeSuggestion(time);
   }
 
   return (
@@ -133,7 +156,7 @@ export default function PlanPage({
                 className="time-suggest-form"
                 onSubmit={submitTimeSuggestion}
               >
-                <label>Suggest a time</label>
+                  <label>{editingTime ? `Edit ${displayTime(editingTime)}` : "Suggest a time"}</label>
                 <div className="time-suggest-controls">
                   <label className="time-suggest-field">
                     <span>Hour</span>
@@ -182,8 +205,18 @@ export default function PlanPage({
                     className="button outline"
                     disabled={loading}
                   >
-                    Suggest
+                    {editingTime ? "Save time" : "Suggest"}
                   </button>
+                  {editingTime && (
+                    <button
+                      className="time-suggest-cancel"
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setEditingTime(null)}
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
               </form>
               {plan.timeSuggestions.length === 0 ? (
@@ -195,20 +228,37 @@ export default function PlanPage({
                   {plan.timeSuggestions.map((value) => {
                     const picked = selectedTimes.includes(value);
                     const count = timeCounts[value] ?? 0;
+                    const suggestion = plan.timeSuggestionDetails?.find((item) => item.time === value);
+                    const mayManageSuggestion = Boolean(
+                      suggestion &&
+                      (suggestion.suggestedById === user.id || plan.ownerId === user.id) &&
+                      !plan.finalizedAt &&
+                      (!plan.votingDeadline || plan.votingDeadline >= localDate()),
+                    );
                     return (
-                      <button
-                        type="button"
+                      <div
                         key={value}
                         className={`time-vote-option ${picked ? "picked" : ""}`}
-                        aria-pressed={picked}
-                        disabled={loading}
-                        onClick={() => toggleTime(value)}
                       >
-                        <span>{displayTime(value)}</span>
-                        <small>
-                          {count} {count === 1 ? "vote" : "votes"}
-                        </small>
-                      </button>
+                        <button
+                          type="button"
+                          className="time-vote-choice"
+                          aria-pressed={picked}
+                          disabled={loading}
+                          onClick={() => toggleTime(value)}
+                        >
+                          <span>{displayTime(value)}</span>
+                          <span className="time-vote-meta">
+                            <small>{count} {count === 1 ? "vote" : "votes"}</small>
+                          </span>
+                        </button>
+                        {mayManageSuggestion && (
+                          <div className="time-suggestion-actions">
+                            <button type="button" disabled={loading} onClick={() => startEditingTime(value)}>Edit</button>
+                            <button type="button" disabled={loading} onClick={() => removeTimeSuggestion(value)}>Delete</button>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

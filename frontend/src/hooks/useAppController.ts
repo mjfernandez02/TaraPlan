@@ -347,6 +347,42 @@ export default function useAppController() {
       setLoading(false);
     }
   }
+  async function editTimeSuggestion(oldTime: string, newTime: string) {
+    if (!user || !activePlan) return false;
+    setLoading(true);
+    try {
+      const result = await request<{ plan: Plan }>(
+        `/plans/${activePlan.id}/time-suggestions/edit`,
+        json({ userId: user.id, oldTime, newTime }),
+      );
+      setActivePlan(result.plan);
+      setPlans((old) => old.map((item) => item.id === result.plan.id ? result.plan : item));
+      setNotice("Time suggestion updated. Everyone can vote for the new time.");
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not edit that time suggestion.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function deleteTimeSuggestion(time: string) {
+    if (!user || !activePlan) return;
+    setLoading(true);
+    try {
+      const result = await request<{ plan: Plan }>(
+        `/plans/${activePlan.id}/time-suggestions/delete`,
+        json({ userId: user.id, time }),
+      );
+      setActivePlan(result.plan);
+      setPlans((old) => old.map((item) => item.id === result.plan.id ? result.plan : item));
+      setNotice("Time suggestion removed. Votes for it were cleared.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete that time suggestion.");
+    } finally {
+      setLoading(false);
+    }
+  }
   const copyInvite = (plan: Plan) => shareInvite(plan, setNotice);
 
   return {
@@ -375,6 +411,8 @@ export default function useAppController() {
     respond,
     saveAvailability,
     suggestTime,
+    editTimeSuggestion,
+    deleteTimeSuggestion,
     copyInvite,
     loadInvite,
   };
