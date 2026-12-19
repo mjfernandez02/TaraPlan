@@ -16,6 +16,8 @@ for (const key of [
 const { app } = await import("../src/app.ts");
 await import("../src/routes/identity.ts");
 await import("../src/routes/plans.ts");
+await import("../src/routes/costs.ts");
+const { plans } = await import("../src/domain.ts");
 
 after(async () => {
   await app.close();
@@ -88,4 +90,76 @@ test("plan creation is idempotent, member-scoped, and legacy groups are retired"
   });
   assert.equal(listed.statusCode, 200);
   assert.equal(listed.json().plans.length, 1);
+});
+
+
+test("shared costs validate and return assignee and planned/paid status", async () => {
+  const suffix = Date.now();
+  const ownerResponse = await app.inject({
+    method: "POST",
+    url: "/dev/sign-in",
+    payload: { displayName: "Cost Owner", email: `cost-owner-${suffix}@example.test` },
+  });
+  const owner = ownerResponse.json().user;
+  const planResponse = await app.inject({
+    method: "POST",
+    url: "/plans",
+    headers: { "Idempotency-Key": `cost-plan-${suffix}` },
+    payload: {
+      userId: owner.id,
+      title: "Shared cost test",
+      note: "",
+      dateMode: "poll",
+      dates: [],
+    },
+  });
+  assert.equal(planResponse.statusCode, 201);
+  const planId = planResponse.json().plan.id;
+  const plan = plans.get(planId);
+  assert.ok(plan);
+  plan.finalizedAt = new Date().toISOString();
+
+  const invalidAssignee = await app.inject({
+    method: "POST",
+    url: `/plans/${planId}/costs`,
+    payload: {
+      userId: owner.id,
+      title: "Boat rental",
+      amount: 1200,
+      responsibleId: "not-a-plan-member",
+    },
+  });
+  assert.equal(invalidAssignee.statusCode, 400);
+
+  const created = await app.inject({
+    method: "POST",
+    url: `/plans/${planId}/costs`,
+    payload: {
+      userId: owner.id,
+      title: "Boat rental",
+      amount: 1200,
+      responsibleId: owner.id,
+      status: "planned",
+    },
+  });
+  assert.equal(created.statusCode, 201);
+  const cost = created.json().plan.costs[0];
+  assert.equal(cost.responsibleId, owner.id);
+  assert.equal(cost.responsibleName, "Cost Owner");
+  assert.equal(cost.status, "planned");
+
+  const edited = await app.inject({
+    method: "POST",
+    url: `/plans/${planId}/costs/${cost.id}/edit`,
+    payload: {
+      userId: owner.id,
+      title: "Boat rental",
+      amount: 1200,
+      responsibleId: "",
+      status: "paid",
+    },
+  });
+  assert.equal(edited.statusCode, 200);
+  assert.equal(edited.json().plan.costs[0].responsibleId, undefined);
+  assert.equal(edited.json().plan.costs[0].status, "paid");
 });

@@ -170,6 +170,11 @@ app.post("/account/delete", async (request, reply) => {
         delete need.responsibleId;
       }
     }
+    for (const cost of plan.costs) {
+      if (cost.responsibleId === user.id) {
+        delete cost.responsibleId;
+      }
+    }
   }
 
   users.delete(user.id);

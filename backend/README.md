@@ -34,7 +34,8 @@ registers it before applying later migrations.
 Identity/profile, plan creation/list/detail/invitation responses, date replies,
 time suggestions, plan options, and votes now read and write Postgres when
 `DATABASE_URL` is set. Checklist items also use Postgres for adding, editing,
-deleting, and changing status. Shared costs also use Postgres. Finalization,
+deleting, and changing status. Shared costs support optional member assignment
+and planned/paid status, persisted alongside each title and amount. Finalization,
 contributions and proof photos now use Postgres too (proof photos are limited
 to 2 MB and stored in the database). Finalizing an event, editing its selected
 time/location, organizer edits to an unfinalized plan, reopening a closed date

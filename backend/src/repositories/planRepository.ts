@@ -1156,6 +1156,8 @@ export async function addCostInDatabase(input: {
 export async function editCostInDatabase(input: CostMutationInput & {
   title: string;
   amount: number;
+  responsibleId: string | null;
+  status: "planned" | "paid";
 }): Promise<WorkflowResult> {
   if (!database) throw new Error("Postgres is not configured.");
   const client = await database.connect();
@@ -1172,8 +1174,10 @@ export async function editCostInDatabase(input: CostMutationInput & {
       return { status: ownership.status, error: ownership.error };
     }
     await client.query(
-      "UPDATE plan_costs SET title = $3, amount = $4, updated_at = now() WHERE plan_id = $1 AND id = $2",
-      [input.planId, input.costId, input.title, input.amount],
+      `UPDATE plan_costs
+          SET title = $3, amount = $4, responsible_id = $5, status = $6, updated_at = now()
+        WHERE plan_id = $1 AND id = $2`,
+      [input.planId, input.costId, input.title, input.amount, input.responsibleId, input.status],
     );
     await client.query("COMMIT");
   } catch (error) {

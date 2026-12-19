@@ -26,7 +26,7 @@ export type CostItem = {
   title: string;
   amount: number;
   responsibleId?: string;
-  status?: "planned" | "paid";
+  status: "planned" | "paid";
   createdById: string;
   createdAt: string;
 };

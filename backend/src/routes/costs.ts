@@ -1,7 +1,7 @@
 /** Shared cost endpoints. */
 import { app } from "../app.js";
 import { plans, publicPlan, bodyOf, getUser } from "../domain.js";
-import type { Plan } from "../domain.js";
+import type { CostItem, Plan } from "../domain.js";
 import { randomUUID } from "node:crypto";
 import { database } from "../database.js";
 import {
@@ -23,12 +23,29 @@ async function resolvePlan(planId: string): Promise<Plan | undefined> {
   return isUuid(planId) ? findPlanInDatabase(planId) : undefined;
 }
 
+function assignedMember(value: unknown, plan: Plan) {
+  if (value === undefined || value === null || value === "")
+    return { valid: true as const, id: undefined };
+  if (typeof value !== "string") return { valid: false as const };
+  const id = value.trim();
+  if (!id) return { valid: true as const, id: undefined };
+  return plan.memberIds.includes(id)
+    ? { valid: true as const, id }
+    : { valid: false as const };
+}
+
+function isCostStatus(value: unknown): value is CostItem["status"] {
+  return value === "planned" || value === "paid";
+}
+
 app.post("/plans/:planId/costs", async (request, reply) => {
   const { planId } = request.params as { planId: string };
   const body = bodyOf<{
     userId?: unknown;
     title?: unknown;
     amount?: unknown;
+    responsibleId?: unknown;
+    status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
   const plan = await resolvePlan(planId);
@@ -45,6 +62,16 @@ app.post("/plans/:planId/costs", async (request, reply) => {
       .send({ error: "Join this plan before editing shared costs." });
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const amount = body.amount;
+  const responsible = assignedMember(body.responsibleId, plan);
+  const status = body.status === undefined ? "planned" : body.status;
+  if (!responsible.valid)
+    return reply
+      .code(400)
+      .send({ error: "Choose a current plan member for this cost." });
+  if (!isCostStatus(status))
+    return reply
+      .code(400)
+      .send({ error: "Choose Planned or Paid for the cost status." });
   if (
     title.length < 2 ||
     title.length > 100 ||
@@ -56,10 +83,12 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     return reply
       .code(400)
       .send({ error: "Enter a cost name and a valid PHP amount." });
-  const costItem = {
+  const costItem: CostItem = {
     id: randomUUID(),
     title,
     amount,
+    ...(responsible.id ? { responsibleId: responsible.id } : {}),
+    status,
     createdById: user.id,
     createdAt: new Date().toISOString(),
   };
@@ -82,6 +111,8 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     userId?: unknown;
     title?: unknown;
     amount?: unknown;
+    responsibleId?: unknown;
+    status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
   const plan = await resolvePlan(planId);
@@ -101,6 +132,18 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
       .send({ error: "Only its creator or the organizer can edit this cost." });
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const amount = body.amount;
+  const responsible = body.responsibleId === undefined
+    ? { valid: true as const, id: item.responsibleId }
+    : assignedMember(body.responsibleId, plan);
+  const status = body.status === undefined ? item.status : body.status;
+  if (!responsible.valid)
+    return reply
+      .code(400)
+      .send({ error: "Choose a current plan member for this cost." });
+  if (!isCostStatus(status))
+    return reply
+      .code(400)
+      .send({ error: "Choose Planned or Paid for the cost status." });
   if (
     title.length < 2 ||
     title.length > 100 ||
@@ -116,7 +159,13 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     if (!isUuid(costId))
       return reply.code(404).send({ error: "This cost no longer exists." });
     const result = await editCostInDatabase({
-      planId, costId, userId: user.id, title, amount,
+      planId,
+      costId,
+      userId: user.id,
+      title,
+      amount,
+      responsibleId: responsible.id ?? null,
+      status,
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -124,6 +173,9 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
   }
   item.title = title;
   item.amount = amount;
+  if (responsible.id) item.responsibleId = responsible.id;
+  else delete item.responsibleId;
+  item.status = status;
   return { plan: publicPlan(plan, user.id, true) };
 });
 
