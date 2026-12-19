@@ -29,7 +29,6 @@ export type CostItem = {
   paidById?: string;
   responsibleName?: string;
   paidByName?: string;
-  status: "planned" | "paid";
   createdById: string;
   createdAt: string;
 };
@@ -43,7 +42,7 @@ export type Contribution = {
 export type SettlementPayment = {
   id: string;
   payerId: string;
-  recipientId: string;
+  recipientId: string | null;
   payerName?: string;
   recipientName?: string;
   amount: number;
@@ -70,6 +69,11 @@ export type Plan = {
   availability: Map<string, Set<string>>;
   timeAvailability: Map<string, Set<string>>;
   timeSuggestions: string[];
+  timeSuggestionDetails?: {
+    time: string;
+    suggestedById: string;
+    suggestedByName: string;
+  }[];
   options: PlanOption[];
   optionVotes: Map<string, string>;
   finalizedAt?: string;
@@ -184,7 +188,7 @@ export function publicPlan(
       payerId: payment.payerId,
       payerName: payment.payerName ?? users.get(payment.payerId)?.displayName ?? "Group member",
       recipientId: payment.recipientId,
-      recipientName: payment.recipientName ?? users.get(payment.recipientId)?.displayName ?? "Group member",
+      recipientName: payment.recipientName ?? (payment.recipientId ? users.get(payment.recipientId)?.displayName : undefined) ?? "Shared fund",
       amount: payment.amount,
       status: payment.status,
       ...(payment.verifiedAt ? { verifiedAt: payment.verifiedAt } : {}),
@@ -204,6 +208,7 @@ export function publicPlan(
         .length,
     })),
     timeSuggestions: plan.timeSuggestions,
+    timeSuggestionDetails: plan.timeSuggestionDetails,
     timeAvailabilityCounts: plan.timeSuggestions.map((time) => ({
       time,
       count: [...plan.timeAvailability.values()].filter((times) =>
@@ -219,11 +224,10 @@ export function publicPlan(
   };
 }
 
-/** Splits paid costs evenly and subtracts only planner-verified reimbursements. */
+/** Splits all shared costs evenly and subtracts only planner-verified reimbursements. */
 export function calculateSettlement(plan: Plan) {
   const memberIds = plan.memberIds;
   const paidCostCents = plan.costs
-    .filter((item) => item.status === "paid" && item.paidById && memberIds.includes(item.paidById))
     .reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
   const shares = new Map(memberIds.map((id) => [id, 0]));
   if (memberIds.length) {
@@ -235,14 +239,21 @@ export function calculateSettlement(plan: Plan) {
   }
   const balances = new Map(memberIds.map((id) => [id, -(shares.get(id) ?? 0)]));
   for (const cost of plan.costs) {
-    if (cost.status !== "paid" || !cost.paidById || !balances.has(cost.paidById)) continue;
-    balances.set(cost.paidById, (balances.get(cost.paidById) ?? 0) + Math.round(cost.amount * 100));
+    const payerId = cost.paidById && balances.has(cost.paidById)
+      ? cost.paidById
+      : plan.ownerId;
+    if (balances.has(payerId))
+      balances.set(payerId, (balances.get(payerId) ?? 0) + Math.round(cost.amount * 100));
   }
   for (const payment of plan.payments.values()) {
     if (payment.status !== "marked_paid" || !payment.verifiedAt) continue;
+    // A shared-fund payment has no named member to reimburse, so it stays out
+    // of the person-to-person settlement calculation.
+    if (!payment.recipientId) continue;
     const cents = Math.round(payment.amount * 100);
     if (balances.has(payment.payerId)) balances.set(payment.payerId, (balances.get(payment.payerId) ?? 0) + cents);
-    if (balances.has(payment.recipientId)) balances.set(payment.recipientId, (balances.get(payment.recipientId) ?? 0) - cents);
+    if (payment.recipientId && balances.has(payment.recipientId))
+      balances.set(payment.recipientId, (balances.get(payment.recipientId) ?? 0) - cents);
   }
   const debtors = [...balances.entries()].filter(([, value]) => value < 0).map(([id, value]) => ({ id, cents: -value }));
   const creditors = [...balances.entries()].filter(([, value]) => value > 0).map(([id, value]) => ({ id, cents: value }));

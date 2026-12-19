@@ -34,10 +34,6 @@ function assignedMember(value: unknown, plan: Plan) {
     : { valid: false as const };
 }
 
-function isCostStatus(value: unknown): value is CostItem["status"] {
-  return value === "planned" || value === "paid";
-}
-
 app.post("/plans/:planId/costs", async (request, reply) => {
   const { planId } = request.params as { planId: string };
   const body = bodyOf<{
@@ -46,7 +42,6 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     amount?: unknown;
     responsibleId?: unknown;
     paidById?: unknown;
-    status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
   const plan = await resolvePlan(planId);
@@ -65,19 +60,12 @@ app.post("/plans/:planId/costs", async (request, reply) => {
   const amount = body.amount;
   const responsible = assignedMember(body.responsibleId, plan);
   const paidBy = assignedMember(body.paidById, plan);
-  const status = body.status === undefined ? "planned" : body.status;
   if (!responsible.valid)
     return reply
       .code(400)
       .send({ error: "Choose a current plan member for this cost." });
-  if (!paidBy.valid || (status === "paid" && !paidBy.id))
-    return reply.code(400).send({
-      error: status === "paid" ? "Choose who paid this cost." : "Choose a current member as payer.",
-    });
-  if (!isCostStatus(status))
-    return reply
-      .code(400)
-      .send({ error: "Choose Planned or Paid for the cost status." });
+  if (!paidBy.valid)
+    return reply.code(400).send({ error: "Choose a current plan member as payer." });
   if (
     title.length < 2 ||
     title.length > 100 ||
@@ -94,8 +82,7 @@ app.post("/plans/:planId/costs", async (request, reply) => {
     title,
     amount,
     ...(responsible.id ? { responsibleId: responsible.id } : {}),
-    ...(paidBy.id ? { paidById: paidBy.id } : {}),
-    status,
+    paidById: paidBy.id ?? user.id,
     createdById: user.id,
     createdAt: new Date().toISOString(),
   };
@@ -120,7 +107,6 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     amount?: unknown;
     responsibleId?: unknown;
     paidById?: unknown;
-    status?: unknown;
   }>(request);
   const user = await resolveUser(body.userId);
   const plan = await resolvePlan(planId);
@@ -144,21 +130,14 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
     ? { valid: true as const, id: item.responsibleId }
     : assignedMember(body.responsibleId, plan);
   const paidBy = body.paidById === undefined
-    ? { valid: true as const, id: item.paidById }
+    ? { valid: true as const, id: item.paidById ?? user.id }
     : assignedMember(body.paidById, plan);
-  const status = body.status === undefined ? item.status : body.status;
   if (!responsible.valid)
     return reply
       .code(400)
       .send({ error: "Choose a current plan member for this cost." });
-  if (!paidBy.valid || (status === "paid" && !paidBy.id))
-    return reply.code(400).send({
-      error: status === "paid" ? "Choose who paid this cost." : "Choose a current member as payer.",
-    });
-  if (!isCostStatus(status))
-    return reply
-      .code(400)
-      .send({ error: "Choose Planned or Paid for the cost status." });
+  if (!paidBy.valid)
+    return reply.code(400).send({ error: "Choose a current plan member as payer." });
   if (
     title.length < 2 ||
     title.length > 100 ||
@@ -180,8 +159,7 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
       title,
       amount,
       responsibleId: responsible.id ?? null,
-      paidById: status === "paid" ? paidBy.id ?? null : null,
-      status,
+      paidById: paidBy.id ?? user.id,
     });
     if ("status" in result)
       return reply.code(result.status).send({ error: result.error });
@@ -191,9 +169,7 @@ app.post("/plans/:planId/costs/:costId/edit", async (request, reply) => {
   item.amount = amount;
   if (responsible.id) item.responsibleId = responsible.id;
   else delete item.responsibleId;
-  if (status === "paid" && paidBy.id) item.paidById = paidBy.id;
-  else delete item.paidById;
-  item.status = status;
+  item.paidById = paidBy.id ?? user.id;
   return { plan: publicPlan(plan, user.id, true) };
 });
 

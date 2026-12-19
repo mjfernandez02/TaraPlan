@@ -140,7 +140,10 @@ app.post("/plans/:planId/payments", async (request, reply) => {
   if (!plan.finalizedAt) return reply.code(409).send({ error: "Finalize the plan before recording reimbursements." });
   if (!plan.memberIds.includes(user.id)) return reply.code(403).send({ error: "Join this plan before recording a payment." });
   const payerId = typeof body.payerId === "string" ? body.payerId : user.id;
-  const recipientId = typeof body.recipientId === "string" ? body.recipientId : "";
+  // An omitted recipient means this was paid into the shared fund.
+  const recipientId = typeof body.recipientId === "string" && body.recipientId
+    ? body.recipientId
+    : null;
   const amount = body.amount;
   const status = body.status;
   const paymentId = body.paymentId === undefined ? undefined : body.paymentId;
@@ -148,8 +151,12 @@ app.post("/plans/:planId/payments", async (request, reply) => {
     return reply.code(400).send({ error: "Choose a valid payment record." });
   if (payerId !== user.id && user.id !== plan.ownerId)
     return reply.code(403).send({ error: "Only the payer or planner can update this payment." });
-  if (!plan.memberIds.includes(payerId) || !plan.memberIds.includes(recipientId) || payerId === recipientId)
-    return reply.code(400).send({ error: "Choose two different current plan members." });
+  if (!plan.memberIds.includes(payerId) || (recipientId && !plan.memberIds.includes(recipientId)) || payerId === recipientId)
+    return reply.code(400).send({
+      error: payerId === recipientId
+        ? "Choose a different recipient, or leave it blank for the shared fund."
+        : "Choose a current plan member as the payer and recipient.",
+    });
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0 || amount > 100000000)
     return reply.code(400).send({ error: "Enter a payment amount greater than zero." });
   if (status !== "unmarked" && status !== "marked_paid")

@@ -89,8 +89,13 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
       "SELECT user_id, local_date FROM date_availability WHERE plan_id = $1", [planId]),
     database.query<{ user_id: string; response: PlanResponse }>(
       "SELECT user_id, response FROM invitation_responses WHERE plan_id = $1", [planId]),
-    database.query<{ local_time: string }>(
-      "SELECT local_time::text AS local_time FROM time_suggestions WHERE plan_id = $1 ORDER BY local_time", [planId]),
+    database.query<{ local_time: string; suggested_by: string; suggested_by_name: string }>(
+      `SELECT ts.local_time::text AS local_time, ts.suggested_by,
+              u.display_name AS suggested_by_name
+         FROM time_suggestions ts
+         JOIN app_users u ON u.id = ts.suggested_by
+        WHERE ts.plan_id = $1
+        ORDER BY ts.local_time`, [planId]),
     database.query<{ user_id: string; local_time: string }>(
       "SELECT user_id, local_time::text AS local_time FROM time_availability WHERE plan_id = $1", [planId]),
     database.query<{
@@ -116,7 +121,7 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
     database.query<{
       id: string; title: string; amount: string; responsible_id: string | null;
       responsible_name: string | null; paid_by_id: string | null; paid_by_name: string | null;
-      status: "planned" | "paid"; created_by: string; created_by_name: string;
+      created_by: string; created_by_name: string;
       created_at: Date | string;
     }>(
       `SELECT c.*, u.display_name AS created_by_name,
@@ -138,8 +143,8 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
          LEFT JOIN proof_assets proof ON proof.plan_id = c.plan_id AND proof.user_id = c.user_id
         WHERE c.plan_id = $1`, [planId]),
     database.query<{
-      id: string; payer_id: string; payer_name: string; recipient_id: string;
-      recipient_name: string; amount: string; status: SettlementPayment["status"];
+      id: string; payer_id: string; payer_name: string; recipient_id: string | null;
+      recipient_name: string | null; amount: string; status: SettlementPayment["status"];
       verified_at: Date | string | null; verified_by: string | null;
       proof_image_name: string | null; updated_at: Date | string;
     }>(
@@ -148,7 +153,7 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
               proof.original_name AS proof_image_name
          FROM plan_payments payment
          JOIN app_users payer ON payer.id = payment.payer_id
-         JOIN app_users recipient ON recipient.id = payment.recipient_id
+         LEFT JOIN app_users recipient ON recipient.id = payment.recipient_id
          LEFT JOIN plan_payment_proofs proof ON proof.payment_id = payment.id
         WHERE payment.plan_id = $1 ORDER BY payment.updated_at`, [planId]),
   ]);
@@ -199,6 +204,11 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
     availability: dateAvailability,
     timeAvailability,
     timeSuggestions: timeSuggestionsResult.rows.map((item) => item.local_time.slice(0, 5)),
+    timeSuggestionDetails: timeSuggestionsResult.rows.map((item) => ({
+      time: item.local_time.slice(0, 5),
+      suggestedById: item.suggested_by,
+      suggestedByName: item.suggested_by_name,
+    })),
     options: optionsResult.rows.map((item): PlanOption => ({
       id: item.id,
       title: item.title,
@@ -228,7 +238,6 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
       ...(item.responsible_name ? { responsibleName: item.responsible_name } : {}),
       ...(item.paid_by_id ? { paidById: item.paid_by_id } : {}),
       ...(item.paid_by_name ? { paidByName: item.paid_by_name } : {}),
-      status: item.status,
       createdById: item.created_by,
       createdAt: timestamp(item.created_at),
     })),
@@ -243,7 +252,7 @@ export async function findPlanInDatabase(planId: string): Promise<Plan | undefin
       payerId: item.payer_id,
       payerName: item.payer_name,
       recipientId: item.recipient_id,
-      recipientName: item.recipient_name,
+      ...(item.recipient_name ? { recipientName: item.recipient_name } : {}),
       amount: Number(item.amount),
       status: item.status,
       ...(item.verified_at ? { verifiedAt: timestamp(item.verified_at) } : {}),
@@ -849,6 +858,147 @@ export async function addTimeSuggestionInDatabase(input: {
     : { status: 404, error: "Plan not found." };
 }
 
+/** Changes a time suggestion and clears votes attached to the old time. */
+export async function editTimeSuggestionInDatabase(input: {
+  planId: string;
+  userId: string;
+  oldTime: string;
+  newTime: string;
+  today: string;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const planResult = await client.query<{
+      owner_id: string; date_mode: "poll" | "fixed"; finalized_at: Date | null;
+      voting_deadline: Date | string | null;
+    }>("SELECT owner_id, date_mode, finalized_at, voting_deadline FROM plans WHERE id = $1 FOR UPDATE", [input.planId]);
+    const plan = planResult.rows[0];
+    if (!plan) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Plan not found." };
+    }
+    const member = await client.query(
+      "SELECT 1 FROM plan_members WHERE plan_id = $1 AND user_id = $2",
+      [input.planId, input.userId],
+    );
+    if (!member.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Join the plan before editing a time suggestion." };
+    }
+    if (plan.finalized_at || plan.date_mode !== "poll") {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Time suggestions can only be changed while the date poll is open." };
+    }
+    if (plan.voting_deadline && dateText(plan.voting_deadline)! < input.today) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Time voting has closed." };
+    }
+    const suggestion = await client.query<{ suggested_by: string }>(
+      "SELECT suggested_by FROM time_suggestions WHERE plan_id = $1 AND local_time = $2 FOR UPDATE",
+      [input.planId, input.oldTime],
+    );
+    if (!suggestion.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "That time suggestion no longer exists." };
+    }
+    if (suggestion.rows[0]!.suggested_by !== input.userId && plan.owner_id !== input.userId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the person who suggested this time or the organizer can edit it." };
+    }
+    if (input.oldTime !== input.newTime) {
+      const duplicate = await client.query(
+        "SELECT 1 FROM time_suggestions WHERE plan_id = $1 AND local_time = $2",
+        [input.planId, input.newTime],
+      );
+      if (duplicate.rowCount) {
+        await client.query("ROLLBACK");
+        return { status: 409, error: "That time has already been suggested." };
+      }
+      await client.query(
+        "DELETE FROM time_availability WHERE plan_id = $1 AND local_time = $2",
+        [input.planId, input.oldTime],
+      );
+      await client.query(
+        "UPDATE time_suggestions SET local_time = $3 WHERE plan_id = $1 AND local_time = $2",
+        [input.planId, input.oldTime, input.newTime],
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  const updatedPlan = await findPlanInDatabase(input.planId);
+  return updatedPlan ? { plan: updatedPlan } : { status: 404, error: "Plan not found." };
+}
+
+/** Removes a time suggestion and its associated availability replies. */
+export async function deleteTimeSuggestionInDatabase(input: {
+  planId: string;
+  userId: string;
+  time: string;
+  today: string;
+}): Promise<WorkflowResult> {
+  if (!database) throw new Error("Postgres is not configured.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    const planResult = await client.query<{
+      owner_id: string; date_mode: "poll" | "fixed"; finalized_at: Date | null;
+      voting_deadline: Date | string | null;
+    }>("SELECT owner_id, date_mode, finalized_at, voting_deadline FROM plans WHERE id = $1 FOR UPDATE", [input.planId]);
+    const plan = planResult.rows[0];
+    if (!plan) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "Plan not found." };
+    }
+    const member = await client.query(
+      "SELECT 1 FROM plan_members WHERE plan_id = $1 AND user_id = $2",
+      [input.planId, input.userId],
+    );
+    if (!member.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Join the plan before deleting a time suggestion." };
+    }
+    if (plan.finalized_at || plan.date_mode !== "poll") {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Time suggestions can only be changed while the date poll is open." };
+    }
+    if (plan.voting_deadline && dateText(plan.voting_deadline)! < input.today) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Time voting has closed." };
+    }
+    const suggestion = await client.query<{ suggested_by: string }>(
+      "SELECT suggested_by FROM time_suggestions WHERE plan_id = $1 AND local_time = $2 FOR UPDATE",
+      [input.planId, input.time],
+    );
+    if (!suggestion.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 404, error: "That time suggestion no longer exists." };
+    }
+    if (suggestion.rows[0]!.suggested_by !== input.userId && plan.owner_id !== input.userId) {
+      await client.query("ROLLBACK");
+      return { status: 403, error: "Only the person who suggested this time or the organizer can delete it." };
+    }
+    await client.query(
+      "DELETE FROM time_suggestions WHERE plan_id = $1 AND local_time = $2",
+      [input.planId, input.time],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  const updatedPlan = await findPlanInDatabase(input.planId);
+  return updatedPlan ? { plan: updatedPlan } : { status: 404, error: "Plan not found." };
+}
+
 type OptionFields = {
   title: string;
   description: string;
@@ -1265,11 +1415,10 @@ export async function addCostInDatabase(input: {
       return { status: 409, error: "Finalize the plan before adding shared costs." };
     }
     await client.query(
-      `INSERT INTO plan_costs (id, plan_id, title, amount, responsible_id, status, created_by, paid_by_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `INSERT INTO plan_costs (id, plan_id, title, amount, responsible_id, created_by, paid_by_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [input.cost.id, input.planId, input.cost.title, input.cost.amount,
-        input.cost.responsibleId ?? null, input.cost.status ?? "planned", input.userId,
-        input.cost.paidById ?? null],
+        input.cost.responsibleId ?? null, input.userId, input.cost.paidById ?? input.userId],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -1286,7 +1435,6 @@ export async function editCostInDatabase(input: CostMutationInput & {
   amount: number;
   responsibleId: string | null;
   paidById: string | null;
-  status: "planned" | "paid";
 }): Promise<WorkflowResult> {
   if (!database) throw new Error("Postgres is not configured.");
   const client = await database.connect();
@@ -1304,11 +1452,11 @@ export async function editCostInDatabase(input: CostMutationInput & {
     }
     await client.query(
       `UPDATE plan_costs
-          SET title = $3, amount = $4, responsible_id = $5, status = $6,
-              paid_by_id = $7, updated_at = now()
+          SET title = $3, amount = $4, responsible_id = $5,
+              paid_by_id = $6, updated_at = now()
         WHERE plan_id = $1 AND id = $2`,
       [input.planId, input.costId, input.title, input.amount, input.responsibleId,
-        input.status, input.paidById],
+        input.paidById ?? input.userId],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -1425,7 +1573,7 @@ export async function savePlanPaymentInDatabase(input: {
   actorId: string;
   paymentId?: string;
   payerId: string;
-  recipientId: string;
+  recipientId: string | null;
   amount: number;
   status: SettlementPayment["status"];
   proof?: { name: string; contentType: string; bytes: Buffer };
@@ -1448,11 +1596,12 @@ export async function savePlanPaymentInDatabase(input: {
       await client.query("ROLLBACK");
       return { status: 403, error: "Only the payer or organizer can update this payment." };
     }
+    const memberIds = input.recipientId ? [input.payerId, input.recipientId] : [input.payerId];
     const members = await client.query(
       "SELECT user_id FROM plan_members WHERE plan_id = $1 AND user_id = ANY($2::uuid[])",
-      [input.planId, [input.payerId, input.recipientId]],
+      [input.planId, memberIds],
     );
-    if (members.rowCount !== 2 || input.payerId === input.recipientId) {
+    if (members.rowCount !== memberIds.length || input.payerId === input.recipientId) {
       await client.query("ROLLBACK");
       return { status: 400, error: "Choose two different current plan members." };
     }
