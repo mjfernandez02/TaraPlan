@@ -254,6 +254,22 @@
   padding: 30px;
   box-shadow: 0 25px 90px #172b2735;
 }
+.plan-members .section-heading { margin-bottom: 14px; }
+.plan-member-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.plan-member-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 2px; border-bottom: 1px solid var(--line); }
+.plan-member-name { display: flex; align-items: center; gap: 9px; }
+.plan-member-name small { color: var(--muted); font-size: 11px; }
+.plan-members-note { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+.plan-leave-button { margin-top: 14px; }
+.text-button { border: 0; background: transparent; color: var(--green); font-weight: 700; cursor: pointer; padding: 8px; }
+.text-button.danger { color: #b96d57; }
+.text-button:disabled { opacity: .55; cursor: wait; }
+.plan-members-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.danger-button { background: #b96d57; color: #fff; }
+@media (max-width: 520px) {
+  .plan-members-dialog-actions { flex-direction: column-reverse; }
+  .plan-members-dialog-actions .button { width: 100%; }
+}
 .dialog-close {
   position: absolute;
   right: 17px;

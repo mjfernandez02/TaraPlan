@@ -36,6 +36,14 @@ export default function App() {
       current.map((item) => (item.id === plan.id ? plan : item)),
     );
   };
+  const leavePlan = () => {
+    if (app.activePlan) {
+      app.setPlans((current) => current.filter((item) => item.id !== app.activePlan?.id));
+      app.setActivePlan(null);
+      app.navigate("/plans", "plans");
+      app.setNotice("You left the plan.");
+    }
+  };
   const updateUser = (user: User) => {
     app.setUser(user);
   };
@@ -205,6 +213,7 @@ export default function App() {
             app.setActivePlan(null);
             app.navigate("/plans", "plans");
           }}
+          onLeave={leavePlan}
           notify={app.setNotice}
         />
       ) : (
@@ -250,6 +259,7 @@ export default function App() {
                 app.navigate(`/plans/${app.activePlan!.id}/event`, "event")
               }
               notify={app.setNotice}
+              onLeave={leavePlan}
             />
           )}
         </div>

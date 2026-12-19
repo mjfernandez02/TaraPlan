@@ -7,6 +7,7 @@ import DateCalendar from "../components/DateCalendar";
 import InfoHint from "../components/InfoHint";
 import SelectControl from "../components/SelectControl";
 import { parseTimeInput } from "../timeUtils";
+import PlanMembers from "../components/PlanMembers";
 
 const displayTime = (time: string) => {
   const [hours, minutes] = time.split(":").map(Number);
@@ -24,6 +25,7 @@ type Props = {
   onPlanChange: (plan: Plan) => void;
   onOpenEvent: () => void;
   notify: (message: string) => void;
+  onLeave: () => void;
 };
 
 export default function PlanPage({
@@ -37,6 +39,7 @@ export default function PlanPage({
   onPlanChange,
   onOpenEvent,
   notify,
+  onLeave,
 }: Props) {
   const [suggestedHour, setSuggestedHour] = useState("08");
   const [suggestedMinute, setSuggestedMinute] = useState("00");
@@ -84,6 +87,14 @@ export default function PlanPage({
           ↗ Invite people
         </button>
       </div>
+
+      <PlanMembers
+        plan={plan}
+        user={user}
+        onPlanChange={onPlanChange}
+        onLeave={onLeave}
+        notify={notify}
+      />
 
       {plan.dateMode === "poll" && (
         <section className="section-card">

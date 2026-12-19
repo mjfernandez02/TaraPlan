@@ -6,6 +6,7 @@ import EventHero from "./components/EventHero";
 import SelectControl from "./components/SelectControl";
 import { downloadEventPdf } from "./downloadEventPdf";
 import type { Contribution, Plan, PlanCost, PlanNeed, User } from "./planTypes";
+import PlanMembers from "./components/PlanMembers";
 
 type Dialog =
   | "event"
@@ -45,6 +46,7 @@ export default function EventDetails({
   onBack,
   onDelete,
   notify,
+  onLeave,
 }: {
   plan: Plan;
   user: User;
@@ -52,6 +54,7 @@ export default function EventDetails({
   onBack: () => void;
   onDelete: () => void;
   notify: (message: string) => void;
+  onLeave: () => void;
 }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [need, setNeed] = useState<PlanNeed | null>(null);
@@ -163,6 +166,14 @@ export default function EventDetails({
           setDialog("event");
         }}
         onDelete={() => setDialog("event-delete")}
+      />
+
+      <PlanMembers
+        plan={plan}
+        user={user}
+        onPlanChange={onPlanChange}
+        onLeave={onLeave}
+        notify={notify}
       />
 
       <EventSections
