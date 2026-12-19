@@ -24,6 +24,9 @@ export type PlanCost = {
   id: string;
   title: string;
   amount: number;
+  responsibleId?: string;
+  responsibleName?: string;
+  status: "planned" | "paid";
   createdById: string;
   createdByName: string;
 };

@@ -17,10 +17,10 @@
 .cost-table-head,
 .cost-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.6fr) minmax(110px, 0.8fr) minmax(
-      110px,
-      0.8fr
-    );
+  grid-template-columns: minmax(160px, 1.4fr) minmax(110px, 0.8fr) minmax(
+      120px,
+      1fr
+    ) minmax(95px, 0.7fr) auto;
   align-items: center;
   gap: 13px;
   padding: 14px 17px;

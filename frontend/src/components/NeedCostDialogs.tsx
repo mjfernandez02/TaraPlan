@@ -150,6 +150,30 @@ export default function NeedCostDialogs({
                 placeholder="e.g. 5000"
               />
             </label>
+            <label>
+              Person responsible <span>Optional</span>
+              <SelectControl
+                name="responsibleId"
+                defaultValue={cost?.responsibleId ?? ""}
+                includePlaceholderOption
+                placeholder="No one assigned"
+                options={plan.members.map((member) => ({
+                  value: member.id,
+                  label: member.displayName,
+                }))}
+              />
+            </label>
+            <label>
+              Status
+              <SelectControl
+                name="status"
+                defaultValue={cost?.status ?? "planned"}
+                options={[
+                  { value: "planned", label: "Planned" },
+                  { value: "paid", label: "Paid" },
+                ]}
+              />
+            </label>
             <button className="button primary full" disabled={busy}>
               {busy
                 ? "Saving…"

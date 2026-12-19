@@ -221,6 +221,8 @@ export default function useEventActions({
       userId: user.id,
       title: form.get("title"),
       amount: Number(form.get("amount")),
+      responsibleId: form.get("responsibleId"),
+      status: form.get("status"),
     };
     const path =
       dialog === "cost-edit" && cost

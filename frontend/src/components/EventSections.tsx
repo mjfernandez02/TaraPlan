@@ -129,6 +129,8 @@ export default function EventSections({
             <div className="cost-table-head">
               <span>WHAT FOR</span>
               <span>AMOUNT</span>
+              <span>RESPONSIBLE</span>
+              <span>STATUS</span>
               <span />
             </div>
             {plan.costs.map((item) => (
@@ -138,7 +140,13 @@ export default function EventSections({
                   <small>Added by {item.createdByName}</small>
                 </strong>
                 <b>{php(item.amount)}</b>
-                {mayManage(item.createdById) && (
+                <span>{item.responsibleName ?? "Unassigned"}</span>
+                <span
+                  className={`status-pill ${item.status === "paid" ? "cost-paid" : "cost-planned"}`}
+                >
+                  {item.status === "paid" ? "Paid" : "Planned"}
+                </span>
+                {mayManage(item.createdById) ? (
                   <div className="row-actions">
                     <button onClick={() => openCost("cost-edit", item)}>
                       Edit
@@ -150,6 +158,8 @@ export default function EventSections({
                       Delete
                     </button>
                   </div>
+                ) : (
+                  <span aria-hidden="true" />
                 )}
               </div>
             ))}

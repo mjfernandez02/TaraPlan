@@ -114,8 +114,12 @@ function createLines(plan: Plan): PdfLine[] {
   lines.push({ text: `SHARED COSTS (${plan.costs.length})`, kind: "section" });
   if (plan.costs.length) {
     for (const item of plan.costs) {
+      const responsible = item.responsibleName
+        ? ` · Responsible: ${item.responsibleName}`
+        : " · Unassigned";
+      const status = item.status === "paid" ? "Paid" : "Planned";
       lines.push({
-        text: `${item.title} - ${money(item.amount)}`,
+        text: `${item.title} - ${money(item.amount)} · ${status}${responsible}`,
         kind: "body",
       });
     }
